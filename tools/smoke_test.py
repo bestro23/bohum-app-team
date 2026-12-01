@@ -33,6 +33,26 @@ assert a.get(f"/admin/customer/{cid}/rrn").json()["rrn"] == "850314-1234567"
 u = TestClient(app)
 assert u.post("/login", data={"name": "홍길동", "birth": "19850315"}).status_code == 401
 r = u.post("/login", data={"name": "홍 길동", "birth": "19850314"}, follow_redirects=False); assert r.status_code == 303
+# 개인정보 동의: 처음엔 동의 화면으로, 동의 전엔 다른 화면이 안 열림, 하나라도 빠지면 거절
+CONSENT = {"use": "1", "health": "1", "rrn": "1", "abroad": "1"}
+assert r.headers["location"] == "/consent"
+assert u.get("/report", follow_redirects=False).headers["location"] == "/"
+assert u.get("/", follow_redirects=False).headers["location"] == "/consent"
+cp = u.get("/consent"); assert cp.status_code == 200 and "국외 서버 보관" in cp.text and "싱가포르" in cp.text and "/privacy" in cp.text
+assert u.post("/consent", data={"use": "1", "health": "1", "rrn": "1"}).status_code == 400
+assert not a.get(f"/admin/customer/{cid}").text.count("개인정보 동의 20")
+r = u.post("/consent", data=CONSENT, follow_redirects=False); assert r.status_code == 303 and r.headers["location"] == "/report"
+assert u.get("/consent", follow_redirects=False).headers["location"] == "/report"
+assert "개인정보 동의 20" in a.get(f"/admin/customer/{cid}").text
+pv = TestClient(app).get("/privacy"); assert pv.status_code == 200 and "Render Services" in pv.text and "118" in pv.text
+assert 'href="/privacy"' in TestClient(app).get("/").text
+# 다시 로그인하면 동의 화면 없이 바로 열림
+r = TestClient(app).post("/login", data={"name": "홍길동", "birth": "19850314"}, follow_redirects=False); assert r.headers["location"] == "/report"
+# 동의하지 않음 → 로그아웃 + 전화 안내
+nn = TestClient(app); nn.post("/login", data={"name": "홍길동", "birth": "19850314"})
+no = nn.get("/consent/no"); assert no.status_code == 200 and "tel:" in no.text
+assert nn.get("/report", follow_redirects=False).headers["location"] == "/"
+print("CONSENT OK")
 g = u.get("/docs-guide"); assert g.status_code == 200 and "수술확인서" in g.text and 'href="/docs-guide"' in u.get("/report").text
 print("DOCS OK")
 rep = u.get("/report").text + u.get("/report/full").text
@@ -77,7 +97,7 @@ r = a.post(f"/admin/autofill/excel/{tok}", content=urlencode(form), headers={"co
 loc = r.headers["location"]; page = a.get(loc).text
 assert "김태우" in page and "3세대" in page and "흥국화재" in page and "유사암" in page, "엑셀 반영"
 u2 = TestClient(app)
-u2.post("/login", data={"name": "김태우", "birth": "19960401"})
+u2.post("/login", data={"name": "김태우", "birth": "19960401"}); u2.post("/consent", data=CONSENT)
 rep = u2.get("/report").text + u2.get("/report/full").text
 assert "5,000만원" in rep and "기타 보장" in rep and "맘편한 자녀사랑보험" in rep
 assert "골절 진단비 (치아파절 포함)" in rep and "골절 진단비 (치아파절 제외)" in rep
@@ -101,7 +121,7 @@ print("EXCEL OK")
 r = a.post("/admin/customer/new", content=urlencode([("name","박이세"),("birth","19700101"),("gen","2세대"),
      ("cv_grp","기본 보장"),("cv_item","실손의료비"),("cv_amount","가입"),("cv_rec","가입"),("cv_ins","메리츠화재"),("cv_parts","[]")]),
      headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
-u3 = TestClient(app); u3.post("/login", data={"name": "박이세", "birth": "19700101"})
+u3 = TestClient(app); u3.post("/login", data={"name": "박이세", "birth": "19700101"}); u3.post("/consent", data=CONSENT)
 r = u3.post("/claim", data={"visit": "통원", "hospital_level": "의원", "hosp_total": "270,000", "noncovered": "20,000", "action": "estimate"},
             files=[("receipt", ("r.png", img, "image/png"))], follow_redirects=False)
 est = u3.get(r.headers["location"]).text
@@ -178,6 +198,7 @@ x = _TC(_app)
 r = x.post("/login", data={"name": "이중복", "birth": "19900101"}); assert r.status_code == 401 and 'name="last4"' in r.text
 r = x.post("/login", data={"name": "이중복", "birth": "19900101", "last4": "9999"}); assert r.status_code == 401 and "맞지 않아요" in r.text
 r = x.post("/login", data={"name": "이중복", "birth": "19900101", "last4": "4444"}, follow_redirects=False); assert r.status_code == 303
+x.post("/consent", data=CONSENT)
 assert _db.get_customer(d2)["last_seen"]                   # 접속 기록
 assert "동명이인" in a.get("/admin").text and "마지막 접속" in a.get("/admin").text
 assert "같은 고객이 1명 더" in a.get(f"/admin/customer/{d1}").text
@@ -279,7 +300,7 @@ assert r.headers["location"].startswith(f"/sent?k={kid}&faxok")
 assert _db.claim_faxes(_db.list_claims(1)[0]) == {"삼성생명": "0505-123-4567"}
 assert "팩스번호를 받았어요" in u.get(f"/sent?k={kid}").text
 ac = a.get("/admin/claims").text; assert "고객이 받은 팩스 0505-123-4567" in ac
-other = _TC(_app); other.post("/login", data={"name": "이중복", "birth": "19900101", "last4": "4444"})
+other = _TC(_app); other.post("/login", data={"name": "이중복", "birth": "19900101", "last4": "4444"}); other.post("/consent", data=CONSENT)
 r = other.post(f"/claims/{kid}/fax", data={"insurer": "삼성생명", "fax": "0212345678"}, follow_redirects=False); assert "faxerr" in r.headers["location"]
 print("FAXBOX OK")
 

@@ -1,0 +1,11 @@
+{% extends "base_m.html" %}
+{% block title %}동의하지 않으셨어요{% endblock %}
+{% block body %}
+<div class="top"><h1>동의하지 않으셨어요</h1></div>
+<section class="card pad" style="display:flex;flex-direction:column;gap:10px">
+  <p style="margin:0;font-size:16px;line-height:1.7">괜찮아요. 동의 없이는 앱을 쓸 수 없지만, 보장 확인과 보험금 청구는 전화로 똑같이 도와드려요.</p>
+  <p class="muted" style="margin:0;font-size:14px;line-height:1.6">마음이 바뀌시면 다시 로그인해서 동의하시면 돼요.</p>
+</section>
+<a class="btn" href="tel:{{ advisor.phone|replace('-','') }}">{{ advisor.name }} {{ advisor.title }}에게 전화하기</a>
+<a class="btn ghost" href="/">처음 화면으로</a>
+{% endblock %}

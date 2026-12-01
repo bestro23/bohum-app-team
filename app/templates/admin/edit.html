@@ -3,7 +3,7 @@
 {% block body %}
 <form method="post" action="/admin/customer/{{ c.id }}" style="display:flex;flex-direction:column;gap:22px">
 <div class="bar">
-  <div style="display:flex;flex-direction:column;gap:4px"><a href="/admin" class="muted" style="font-size:14px;text-decoration:none">← 고객 관리</a><h1>{{ (c.name ~ ' 님 보장 입력') if c.name else '새 고객 추가' }}</h1></div>
+  <div style="display:flex;flex-direction:column;gap:4px"><a href="/admin" class="muted" style="font-size:14px;text-decoration:none">← 고객 관리</a><h1>{{ (c.name ~ ' 님 보장 입력') if c.name else '새 고객 추가' }}</h1>{% if c.id != 'new' %}<span class="muted" style="font-size:13px">{% if c.consent_at %}개인정보 동의 {{ c.consent_at[:10]|replace('-','.') }} {{ c.consent_at[11:16] }}{% else %}개인정보 동의 전 (고객이 처음 들어올 때 받아요){% endif %}</span>{% endif %}</div>
   <div class="btns">
     {% if c.updated_at %}<span class="muted" style="font-size:13px">마지막 저장 {{ c.updated_at[5:] }}</span>{% endif %}
     {% if c.id != 'new' %}<button type="button" class="abtn ghost" data-name="{{ c.name }}" onclick="copyGuide(this,this.dataset.name)">안내 문자 복사</button><a class="abtn ghost" href="/admin/customer/{{ c.id }}/view" target="_blank" rel="noopener">고객 화면 보기</a><a class="abtn ghost" href="/admin/autofill?cid={{ c.id }}">엑셀로 채우기</a>{% endif %}

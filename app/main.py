@@ -127,10 +127,20 @@ def _cid(req):
     return req.session.get("cid")
 
 
+# 개인정보 동의 안내문 판 — 안내문 내용을 크게 바꾸면 이 값을 올려요 (모든 고객이 다음 접속 때 다시 동의)
+CONSENT_VER = "2026-12"
+
+
+def _consented(req, c):
+    """동의를 마친 고객인지 (관리자가 '고객 화면 보기'로 연 경우는 통과)"""
+    return bool(c) and (c.get("consent_ver") == CONSENT_VER or req.session.get("admin") is True)
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(req: Request):
-    if _cid(req) and db.get_customer(_cid(req)):
-        return RedirectResponse("/report", 303)
+    c = db.get_customer(_cid(req)) if _cid(req) else None
+    if c:
+        return RedirectResponse("/report" if _consented(req, c) else "/consent", 303)
     return T.TemplateResponse(req, "customer/login.html", {"error": None})
 
 
@@ -158,7 +168,7 @@ def login(req: Request, name: str = Form(""), birth: str = Form(""), last4: str 
     req.session.clear()
     req.session["cid"] = cid
     db.touch_seen(cid)
-    return RedirectResponse("/report", 303)
+    return RedirectResponse("/report" if _consented(req, db.get_customer(cid)) else "/consent", 303)
 
 
 @app.get("/logout")
@@ -168,9 +178,49 @@ def logout(req: Request):
 
 
 def _need_customer(req):
+    """로그인했고 개인정보 동의까지 마친 고객만 돌려줌 (아니면 None → 첫 화면으로 보내면 동의 화면이 떠요)"""
     cid = _cid(req)
     c = db.get_customer(cid) if cid else None
-    return c
+    return c if _consented(req, c) else None
+
+
+CONSENT_ITEMS = ("use", "health", "rrn", "abroad")
+
+
+@app.get("/consent", response_class=HTMLResponse)
+def consent_page(req: Request):
+    c = db.get_customer(_cid(req)) if _cid(req) else None
+    if not c:
+        return RedirectResponse("/", 303)
+    if _consented(req, c):
+        return RedirectResponse("/report", 303)
+    return T.TemplateResponse(req, "customer/consent.html", {"c": c, "err": None})
+
+
+@app.post("/consent")
+async def consent_save(req: Request):
+    c = db.get_customer(_cid(req)) if _cid(req) else None
+    if not c:
+        return RedirectResponse("/", 303)
+    f = await req.form()
+    if not all(f.get(k) == "1" for k in CONSENT_ITEMS):
+        return T.TemplateResponse(req, "customer/consent.html",
+                                  {"c": c, "err": "필수 항목 4개에 모두 동의해 주셔야 시작할 수 있어요."}, status_code=400)
+    db.set_consent(c["id"], CONSENT_VER)
+    return RedirectResponse("/report", 303)
+
+
+@app.get("/consent/no", response_class=HTMLResponse)
+def consent_no(req: Request):
+    """동의하지 않음 → 로그아웃하고 전화 상담 안내"""
+    req.session.pop("cid", None)
+    return T.TemplateResponse(req, "customer/consent_no.html", {})
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy(req: Request):
+    """개인정보 처리방침 (로그인 없이 누구나 볼 수 있음)"""
+    return T.TemplateResponse(req, "customer/privacy.html", {"ver": CONSENT_VER})
 
 
 def _silson_insurer(c):

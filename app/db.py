@@ -121,6 +121,10 @@ def init():
             c.execute("ALTER TABLE customers ADD COLUMN last_seen TEXT DEFAULT ''")
         if "meet_addr" not in cols:
             c.execute("ALTER TABLE customers ADD COLUMN meet_addr TEXT DEFAULT ''")
+        # 2026-12: 개인정보 동의 기록 (동의한 시각, 동의한 안내문 판)
+        for col in ("consent_at", "consent_ver"):
+            if col not in cols:
+                c.execute(f"ALTER TABLE customers ADD COLUMN {col} TEXT DEFAULT ''")
         pcols = {r["name"] for r in c.execute("PRAGMA table_info(policies)")}
         for col in ("join_date", "term"):
             if col not in pcols:
@@ -216,6 +220,12 @@ def dup_of(cid, name, birth):
 def touch_seen(cid):
     with conn() as c:
         c.execute("UPDATE customers SET last_seen=? WHERE id=?", (now(), cid))
+
+
+def set_consent(cid, ver):
+    """고객이 개인정보 동의를 누른 시각과 안내문 판을 남김"""
+    with conn() as c:
+        c.execute("UPDATE customers SET consent_at=?, consent_ver=? WHERE id=?", (now(), ver, cid))
 
 
 def set_meet_addr(cid, addr):
