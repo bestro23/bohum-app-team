@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import db, report, estimate as est, ai, mailer, claimpdf, excel_import, defaults, backup, banner, push, update
+from . import db, report, estimate as est, ai, mailer, claimpdf, excel_import, defaults, backup, banner, push, update, waitalert
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 _e = lambda k, d="": (os.environ.get(k, "").strip() if os.environ.get(k, "").strip() not in ("", "-") else d)
@@ -65,6 +65,7 @@ def _start_backup():
     except Exception as e:
         print("샘플 배너 넣기 실패:", e)
     backup.start_scheduler()
+    waitalert.start()
 
 # ---------- 임시 보관 (청구서류·증권은 서버 메모리에만 잠깐 두고 발송/반영 후 지움) ----------
 TEMP, TTL = {}, 30 * 60

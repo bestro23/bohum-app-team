@@ -831,3 +831,24 @@ a.post(f"/admin/customer/{_wid}", content=urlencode(_f2), headers={"content-type
 _h = _wc.get("/report").text
 assert "50% 감액 중" in _h and "면책 중" not in _h
 print("WAIT OK")
+
+# ---- 면책·감액 끝나는 날 폰 알림
+from app import waitalert as _wa, push as _pu
+a.post(f"/admin/customer/{_wid}", content=urlencode(_f), headers={"content-type": "application/x-www-form-urlencoded"})   # 면책 90일 다시 (자동)
+_sentp = []
+_orig_send = _pu.send
+_pu.send = lambda who, title, body="", url="/", tag=None, wait=False: _sentp.append((who, title, body)) or 1
+_d0 = _dtw.date.today() - _dtw.timedelta(days=30)
+_mjday = _d0 + _dtw.timedelta(days=90)
+assert _wa.check(_mjday - _dtw.timedelta(days=1)) == 0
+n = _wa.check(_mjday)
+assert n == 1 and any(w == "admin" and "보장 시작 · 면책고객님" in t for w, t, b in _sentp), _sentp
+assert any(w == f"c{_wid}" and t == "보장 시작 안내" and "오늘부터 시작" in b for w, t, b in _sentp)
+assert all("암" not in t + b for w, t, b in _sentp), "잠금 화면에 병명 없음"
+assert _wa.check(_mjday) == 0, "같은 날 두 번 안 보냄"
+_sentp.clear()
+_gmday = _rp._add_months(_d0, 12)
+assert _wa.check(_gmday) == 1 and any("100% 보장 · 면책고객님" in t for w, t, b in _sentp) and any("100%예요" in b for w, t, b in _sentp)
+_pu.send = _orig_send
+assert "보장이 시작되는 날 알려 드릴까요?" in _wc.get("/report").text
+print("WAIT PUSH OK")

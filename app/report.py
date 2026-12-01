@@ -221,6 +221,22 @@ def _join(policy):
     return None
 
 
+def wait_dates(policy, coverages):
+    """면책이 끝나는 날(보장 시작일)·감액이 끝나는 날(100% 보장일). 표시를 껐거나 해당 없으면 None"""
+    import datetime as _dt
+    if str(policy.get("wait_off") or "") == "1":
+        return None
+    auto = wait_auto(policy, coverages)
+    mj = _int(policy.get("mj_days"), auto["mj"])
+    gm = _int(policy.get("gm_months"), auto["gm"])
+    d = _join(policy)
+    if not d or (mj <= 0 and gm <= 0):
+        return None
+    return {"join": d, "mj_end": d + _dt.timedelta(days=mj) if mj > 0 else None, "gm_end": _add_months(d, gm) if gm > 0 else None,
+            "gr": _int(policy.get("gm_rate"), auto["gr"]) or 50, "what": auto["what"] or "암·뇌·심장 진단비",
+            "name": (policy.get("product") or "").strip() or f"{policy.get('insurer', '')} 보험"}
+
+
 def wait_info(policy, coverages, today=None):
     """면책·감액 상태. 다 끝났거나 해당 없으면 None.
     면책: 가입일 + N일 되는 날부터 보장. 감액: 가입일 + N개월 되는 날부터 100%."""
