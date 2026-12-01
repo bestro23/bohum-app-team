@@ -39,4 +39,30 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="abtn" type="submit">안내 문자 저장</button><button class="abtn ghost" type="submit" name="reset" value="1" onclick="return confirm('처음 문구로 되돌릴까요?')">처음 문구로 되돌리기</button></div>
   </form>
 </section>
+
+<section class="panel" id="claimphone">
+  <form method="post" action="/admin/settings/claimphone" style="padding:20px;display:flex;flex-direction:column;gap:12px;margin:0">
+    <h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#14264B">청구서 전화번호</h2>
+    <small class="muted" style="font-size:13px;line-height:1.6">보험사 청구서의 전화번호 칸에 들어갈 번호예요. 기본은 <b>고객 본인 번호</b>(미성년자는 부모 번호)이고, 고객 번호가 등록되지 않았으면 내 번호가 들어가요.</small>
+    <label style="display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.5;cursor:pointer"><input type="checkbox" name="mine" value="1" {{ 'checked' if claim_mine }} style="width:20px;height:20px;accent-color:#14264B;flex:none;margin-top:2px"><span><b>내 번호로 받기</b><br><span class="muted" style="font-size:13px">모든 청구서에 {{ advisor.name }} {{ advisor.title }} 번호({{ advisor.phone }})를 넣어서, 보험사 연락이 나에게 오게 해요.</span></span></label>
+    <div>{% if saved == 3 %}<span style="font-size:14px;color:#14264B;font-weight:600;margin-right:10px">저장했어요 ✓</span>{% endif %}<button class="abtn" type="submit" style="height:40px">저장</button></div>
+  </form>
+</section>
+
+<section class="panel" id="xllearn">
+  <div style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#14264B">엑셀 담보 연결 기억</h2>
+  <small class="muted" style="font-size:13px;line-height:1.6">보장분석 엑셀을 올릴 때 직접 골라 준 연결이에요. 같은 이름의 담보가 나오면 다음부터 자동으로 이렇게 넣어요. 잘못 고른 건 지워 주세요.</small></div>
+  {% if xl_learn %}
+  <div class="scroll"><table class="tbl" style="min-width:460px">
+    <thead><tr><th style="padding-left:20px">엑셀 담보 이름</th><th>넣는 곳</th><th></th></tr></thead>
+    <tbody>{% for k, v in xl_learn %}<tr>
+      <td style="padding-left:20px">{{ k.split('|')[-1] }}{% if '|' in k and k.split('|')[0] %} <span class="muted" style="font-size:12px">({{ k.split('|')[0] }})</span>{% endif %}</td>
+      <td>{% if v == '_skip' %}<span class="muted">넣지 않기</span>{% elif v == '_extra' %}기타 보장{% else %}<b style="color:#14264B">{{ v }}</b>{% endif %}</td>
+      <td style="text-align:right;padding-right:16px"><form method="post" action="/admin/settings/xl_learn" style="margin:0"><input type="hidden" name="key" value="{{ k }}"><button class="abtn ghost" style="height:34px;font-size:13px" type="submit">지우기</button></form></td>
+    </tr>{% endfor %}</tbody></table></div>
+  <form method="post" action="/admin/settings/xl_learn" style="padding:12px 20px 18px" onsubmit="return confirm('기억해 둔 연결을 모두 지울까요?')"><input type="hidden" name="all" value="1"><button class="abtn ghost" style="height:38px" type="submit">모두 지우기</button></form>
+  {% else %}
+  <p class="muted" style="margin:0;padding:4px 20px 20px;font-size:14px">아직 기억해 둔 연결이 없어요. 엑셀을 올린 뒤 확인 화면에서 담보를 앱 항목에 연결하면 여기에 쌓여요.</p>
+  {% endif %}
+</section>
 {% endblock %}

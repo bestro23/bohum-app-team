@@ -80,7 +80,7 @@ def build_values(c, today=None):
     c: name, rrn, phone, address, bank, account, (미성년자면) minor=True, c_name, c_rrn, c_phone, c_address, relation('모'/'부')"""
     today = today or datetime.date.today()
     rrn = _digits(c.get("rrn"))
-    # 모든 청구서의 전화번호 칸은 담당자 번호로 통일 (보험사 연락이 담당자에게 오도록)
+    # 전화번호 칸: advisor_phone이 오면 (관리자 설정 '내 번호로 받기') 모두 담당자 번호, 아니면 고객 번호
     phone = _digits(c.get("advisor_phone") or c.get("phone"))
     v, checks = {}, {"선동의X", "확인란", "확인란2", "확인란3"}
     if c.get("minor"):

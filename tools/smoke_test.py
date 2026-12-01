@@ -376,6 +376,18 @@ for _ins in ("삼성생명", "한화생명", "KB손해보험", "DB손해보험")
     assert "99998888" not in _txt and "11112222" in _txt, _ins
 _t = "".join(p.extract_text() or "" for p in _cp.claim_form_pages("삼성생명", _c))
 assert "850512-1234567" in _t and "010-1111-2222" in _t and len(_cp.claim_form_pages("삼성생명", _c)) == 4
+# 고객 번호가 기본 (advisor_phone 없음)
+_c2 = dict(_c); _c2.pop("advisor_phone")
+_txt = _re.sub(r"\D", "", "".join((p.extract_text() or "") for p in _cp.claim_form_pages("삼성생명", _c2)))
+assert "99998888" in _txt and "11112222" not in _txt
+# 관리자 설정: 기본은 고객 번호, '내 번호로 받기' 켜면 담당자 번호
+from app import main as _mn
+assert _mn._claim_phone({"phone": "010-9999-8888"}) == ""
+assert _mn._claim_phone({"phone": ""}) == _mn.ADVISOR["phone"], "고객 번호 없으면 내 번호"
+a.post("/admin/settings/claimphone", data={"mine": "1"})
+assert _mn._claim_phone({"phone": "010-9999-8888"}) == _mn.ADVISOR["phone"] and "checked" in a.get("/admin/settings").text.split('id="claimphone"')[1][:2000]
+a.post("/admin/settings/claimphone", data={})
+assert _mn._claim_phone({"phone": "010-9999-8888"}) == ""
 print("CLAIMFORM OK")
 
 # ---- 다시 보내기: 중복 없이, 사진 다시 안 올리고 ----
@@ -695,3 +707,91 @@ h = a.get("/admin").text; assert "새 버전 2099.01.01이 나왔어요" in h an
 _up._state.update(latest=_up.current()); assert "새 버전" not in a.get("/admin").text   # 같은 버전이면 안 보임
 os.environ.pop("UPDATE_REPO"); _up._state.update(latest="", at=0)
 print("UPDATE NOTICE OK")
+
+# ---- 보장분석 엑셀: 양식이 달라도 읽기 + 고른 연결 기억하기
+import io as _io, openpyxl as _ox
+from urllib.parse import urlencode as _ue
+from app import excel_import as _XI, claimpdf as _CP
+
+
+def _xl_list():   # 목록형 · 원 단위 · 보험사 열 · 이름은 '고객명' 칸
+    wb = _ox.Workbook(); ws = wb.active
+    ws["A1"] = "고객명"; ws["B1"] = "목록형"
+    ws.append([]); ws.append(["보험사", "상품명", "계약일", "월보험료(원)"])
+    ws.append(["메리츠화재", "(무)알파Plus보장보험", "2023.02.01", 45200])
+    ws.append(["메리츠화재", "(무)실손의료비보험", "2023.02.01", 15800])
+    ws.append([]); ws.append(["구분", "담보명", "보험사", "가입금액(원)", "권장금액(원)"])
+    for r in [("진단", "암진단비(유사암제외)", "메리츠화재", 20000000, 70000000), ("진단", "암진단비(유사암제외)", "삼성화재", 10000000, None),
+              ("진단", "뇌졸중진단비", "메리츠화재", 10000000, None), ("수술", "질병수술비", "메리츠화재", 300000, None),
+              ("실손", "실손의료비(입원)", "메리츠화재", 50000000, None), ("운전자", "교통사고처리지원금", "메리츠화재", 200000000, None),
+              ("기타", "특이한담보이름", "메리츠화재", 5000000, None)]:
+        ws.append(list(r))
+    b = _io.BytesIO(); wb.save(b); return b.getvalue()
+
+
+def _xl_wide():   # 가로형 · 첫 열 머리말 · '3천만원' 글자 금액 · 합계 열 없음
+    wb = _ox.Workbook(); ws = wb.active
+    ws["A1"] = "가로형 고객님 보장 현황"
+    ws.append([]); ws.append(["보험사", "", "현대해상", "삼성생명"]); ws.append(["상품명", "", "굿앤굿어린이", "종신보험"])
+    ws.append(["가입일", "", "2019.03.01", "2015.07.20"]); ws.append(["보험료", "", "58000", "152000"])
+    for r in [("암", "일반암진단", "3천만원", "1천만원"), ("심장", "허혈성심장질환진단비", "1000", ""), ("사망", "일반사망", "", "1억"),
+              ("상해", "깁스치료비", "30", ""), ("실손", "실손의료비", "가입", "")]:
+        ws.append(list(r))
+    b = _io.BytesIO(); wb.save(b); return b.getvalue()
+
+
+_p = _XI.parse(_xl_list(), _CP.INSURER_NAMES)
+_it = {i["item"]: i for i in _p["items"]}
+assert _p["layout"] == "list" and _p["won"] and _p["name"] == "목록형"
+assert _it["암 진단비"]["amount"] == "3000" and len(_it["암 진단비"]["parts"]) == 2, "보험사마다 한 줄 → 더함"
+assert _it["뇌혈관 진단비"]["amount"] == "1000" and _it["뇌혈관 진단비"]["uncertain"]
+assert _it["질병수술비"]["amount"] == "30" and _it["실손의료비"]["amount"] == "가입" and _it["운전자 보험"]["amount"] == "가입"
+assert _p["silson_date"] == "2023.02.01"
+assert any(e["item"] == "운전자 합의금" and e["amount"] == "20000" for e in _p["extras"]), "상세보기 이름으로 맞춤"
+_p = _XI.parse(_xl_wide(), _CP.INSURER_NAMES)
+_it = {i["item"]: i for i in _p["items"]}
+assert _p["layout"] == "wide" and _p["name"] == "가로형"
+assert _it["암 진단비"]["amount"] == "4000" and _it["일반 사망"]["amount"] == "10000" and _it["심혈관 진단비"]["uncertain"]
+assert _it["실손의료비"]["amount"] == "가입" and _p["silson_date"] == "2019.03.01"
+assert [e["item"] for e in _p["extras"]] == ["상해 깁스"]
+# 화면: 새 고객으로 올리고, 모르는 담보를 '암 치료비'로 연결 + 기억
+r = a.post("/admin/autofill", data={"cid": "new", "birth": "19800101"},
+           files=[("files", ("다른양식.xlsx", _xl_list(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))])
+assert "새 고객 목록형" in r.text and "만원 단위로 바꿨어요" in r.text and "엑셀: 암진단비(유사암제외)" in r.text, r.text[:400]
+tok = _re.search(r'/admin/autofill/excel/([^"]+)"', r.text).group(1)
+_p = _XI.parse(_xl_list(), _CP.INSURER_NAMES, {})
+xi = next(i for i, e in enumerate(_p["extras"]) if e["label"] == "특이한담보이름")
+form = [("use", str(i)) for i in range(len(_p["items"]))] + [(f"amt{i}", it["amount"]) for i, it in enumerate(_p["items"])]
+form += [(f"ins{i}", it["insurer"]) for i, it in enumerate(_p["items"])] + [("pols", "1"), ("silson", "1"), ("remember", "1"), (f"map{xi}", "암 치료비")]
+r = a.post(f"/admin/autofill/excel/{tok}", content=_ue(form), headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+pg = a.get(r.headers["location"]).text
+assert "목록형" in pg and "4세대" in pg
+_ok = TestClient(app); _ok.post("/login", data={"name": "목록형", "birth": "19800101"}); _ok.post("/consent", data=CONSENT)
+rp = _ok.get("/report/full").text
+assert "3,000만원" in rp and "500만원" in rp, "연결한 담보가 암 치료비로"
+st = a.get("/admin/settings").text
+assert "특이한담보이름" in st and "암 치료비" in st
+# 다음 엑셀부터 자동
+_p2 = _XI.parse(_xl_list(), _CP.INSURER_NAMES, _db.get_setting("xl_learn"))
+assert {i["item"]: i for i in _p2["items"]}["암 치료비"]["amount"] == "500" and not any(e["label"] == "특이한담보이름" for e in _p2["extras"])
+a.post("/admin/settings/xl_learn", data={"key": "특이한담보이름"})
+assert not (_db.get_setting("xl_learn") or {}).get("특이한담보이름"), "기억 지우기"
+# 이름 없는 엑셀 + 예전 .xls 형식
+try:
+    import xlwt
+    _w = xlwt.Workbook(); _s = _w.add_sheet("s")
+    for i, row in enumerate([["담보", "가입금액"], ["암진단비", 2000], ["뇌혈관질환진단비", 1000], ["질병수술비", 30]]):
+        for j, v in enumerate(row):
+            _s.write(i, j, v)
+    _b = _io.BytesIO(); _w.save(_b); xls = _b.getvalue()
+    r = a.post("/admin/autofill", data={"cid": "new", "birth": "19800102"}, files=[("files", ("old.xls", xls, "application/vnd.ms-excel"))])
+    assert "이름을 찾지 못했어요" in r.text
+    r = a.post("/admin/autofill", data={"cid": "new", "birth": "19800102", "name": "옛양식"}, files=[("files", ("old.xls", xls, "application/vnd.ms-excel"))])
+    assert "새 고객 옛양식" in r.text and "2000" in r.text
+except ImportError:
+    print("(xlwt 없음 → .xls 시험 건너뜀)")
+# 표가 아닌 엑셀은 알기 쉬운 안내
+_wb = _ox.Workbook(); _wb.active["A1"] = "메모만 있는 파일"; _b = _io.BytesIO(); _wb.save(_b)
+r = a.post("/admin/autofill", data={"cid": "new", "birth": "19800103"}, files=[("files", ("memo.xlsx", _b.getvalue(), "application/octet-stream"))])
+assert "보장 표를 찾지 못했어요" in r.text
+print("EXCEL FORMATS OK")

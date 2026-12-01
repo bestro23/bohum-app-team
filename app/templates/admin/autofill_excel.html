@@ -8,6 +8,9 @@
   <div class="btns"><a class="abtn ghost" href="/admin/autofill">다시 올리기</a><button class="abtn" type="submit">확인한 내용 저장</button></div>
 </div>
 
+{% if p.won or p.layout != 'wide' %}
+<div class="xl-note">{% if p.layout == 'list' %}한 줄에 담보 하나씩 있는 목록형 엑셀로 읽었어요.{% elif p.layout == 'loose' %}표 머리말을 못 찾아서, 담보 이름 옆에 숫자가 있는 줄을 모두 읽었어요. 아래 내용을 꼭 한 번 확인해 주세요.{% endif %}{% if p.won %} 금액이 원 단위라 만원 단위로 바꿨어요.{% endif %}</div>
+{% endif %}
 <div class="cols">
 <section class="wide panel" style="display:flex;flex-direction:column">
   <div style="padding:18px 18px 8px;display:flex;flex-direction:column;gap:2px"><h2 style="font-size:18px;font-weight:600">보장분석 항목</h2>
@@ -19,7 +22,7 @@
       <tr style="{{ 'background:#FFF8DD' if r.uncertain }}">
         <td style="padding-left:18px"><input type="checkbox" name="use" value="{{ loop.index0 }}" checked aria-label="{{ r.item }} 넣기" style="width:18px;height:18px;accent-color:#14264B"></td>
         <td class="muted" style="font-size:13px">{{ r.grp }}</td>
-        <th scope="row">{{ r.item }}{% if r.note %}<div style="font-size:12px;font-weight:400;color:#B4500F;margin-top:2px">{{ r.note }}</div>{% endif %}</th>
+        <th scope="row">{{ r.item }}{% if r.src %}<div class="xl-src">엑셀: {{ r.src }}</div>{% endif %}{% if r.note %}<div style="font-size:12px;font-weight:400;color:#B4500F;margin-top:2px">{{ r.note }}</div>{% endif %}</th>
         <td><input class="ain" name="amt{{ loop.index0 }}" value="{{ r.amount }}" aria-label="{{ r.item }} 금액" placeholder="없음" style="width:100px;text-align:right"></td>
         <td><select class="ain" name="ins{{ loop.index0 }}" aria-label="{{ r.item }} 보험사" style="width:150px"><option value="">-</option>{% for n in insurers %}<option {{ 'selected' if n==r.insurer }}>{{ n }}</option>{% endfor %}{% if r.insurer and r.insurer not in insurers %}<option selected>{{ r.insurer }}</option>{% endif %}</select>{% if r.parts|length > 1 %}<div style="font-size:12px;color:#5A6478;margin-top:4px;line-height:1.5">{% for x in r.parts %}{{ x.insurer }} {{ x.amount }}만{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}</td>
       </tr>
@@ -28,10 +31,21 @@
 
   {% if p.extras %}
   <details open style="border-top:1.5px solid #14264B">
-    <summary style="padding:16px 18px;cursor:pointer;font-size:15px;font-weight:600">앱 항목에 없는 담보 {{ p.extras|length }}개 <span class="muted" style="font-weight:400;font-size:13px">· 상세보기(교통사고·입원 등) 계산에 쓰여요. 리포트에는 '기타 보장'으로 접혀서 보여요</span></summary>
-    <div class="scroll"><table class="tbl" style="min-width:560px">
-      <thead><tr><th style="padding-left:18px">넣기</th><th>담보</th><th>금액(만원)</th><th>주 보험사</th></tr></thead>
-      <tbody>{% for e in p.extras %}<tr><td style="padding-left:18px"><input type="checkbox" name="ex" value="{{ loop.index0 }}" checked aria-label="{{ e.item }} 넣기" style="width:18px;height:18px;accent-color:#14264B"></td><th scope="row">{{ e.item }}</th><td>{{ e.amount }}</td><td class="muted">{{ e.insurer }}</td></tr>{% endfor %}</tbody>
+    <summary style="padding:16px 18px;cursor:pointer;font-size:15px;font-weight:600">앱 항목에 바로 맞지 않은 담보 {{ p.extras|length }}개 <span class="muted" style="font-weight:400;font-size:13px">· 그대로 두면 '기타 보장'으로 들어가요</span></summary>
+    <p class="xl-help">위 표에서 빈칸인 항목이 여기 있다면 <b>연결</b>에서 그 항목을 골라 주세요. 예) '암진단금' → 암 진단비</p>
+    <label class="xl-rem"><input type="checkbox" name="remember" value="1" checked> 여기서 고른 연결을 기억해서 다음 엑셀부터 자동으로 넣기</label>
+    <div class="scroll"><table class="tbl" style="min-width:720px">
+      <thead><tr><th style="padding-left:18px">넣기</th><th>엑셀 담보</th><th>금액(만원)</th><th>주 보험사</th><th>연결</th></tr></thead>
+      <tbody>{% for e in p.extras %}<tr>
+        <td style="padding-left:18px"><input type="checkbox" name="ex" value="{{ loop.index0 }}" {{ '' if e.guess else 'checked' }} aria-label="{{ e.item }} 넣기" style="width:18px;height:18px;accent-color:#14264B"></td>
+        <th scope="row">{{ e.item }}{% if e.label and e.label != e.item %}<div class="xl-src">엑셀: {{ e.label }}</div>{% endif %}{% if e.learned %}<div class="xl-src" style="color:#14264B">기억해 둔 연결</div>{% endif %}{% if e.guess %}<div class="xl-src" style="color:#B4500F">담보인지 확실하지 않아 빼 두었어요</div>{% endif %}</th>
+        <td>{{ e.amount }}</td><td class="muted">{{ e.insurer }}</td>
+        <td><select class="ain xl-map" name="map{{ loop.index0 }}" aria-label="{{ e.item }} 연결" style="width:190px">
+          <option value="">기타 보장으로 넣기</option>
+          <optgroup label="앱 항목으로 넣기">{% for n in item_names %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</optgroup>
+          <option value="_skip">넣지 않기</option>
+        </select></td>
+      </tr>{% endfor %}</tbody>
     </table></div>
   </details>
   {% endif %}
@@ -59,4 +73,11 @@
 </div>
 </div>
 </form>
+<script>
+document.querySelectorAll('.xl-map').forEach(function(sel){
+  sel.addEventListener('change',function(){var cb=sel.closest('tr').querySelector('input[name=ex]');
+    if(sel.value){cb.checked=sel.value!=='_skip';cb.disabled=true;}else{cb.disabled=false;cb.checked=true;}
+    sel.closest('tr').style.background=sel.value&&sel.value!=='_skip'?'#EEF3FF':'';});
+});
+</script>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base_a.html" %}
 {% block title %}증권으로 자동 입력{% endblock %}
 {% block body %}
-<div style="display:flex;flex-direction:column;gap:6px"><h1>보장분석 엑셀로 자동 입력</h1><p class="muted" style="margin:0;font-size:15px">보장분석 엑셀(.xlsx)을 올리면 담보별 금액, 가입 보험, 실손 가입일을 읽어서 채워요. 확인한 항목만 저장됩니다.</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><h1>보장분석 엑셀로 자동 입력</h1><p class="muted" style="margin:0;font-size:15px">보장분석 엑셀을 올리면 담보별 금액, 가입 보험, 실손 가입일을 읽어서 채워요. 양식이 달라도 담보 이름을 알아보고, 못 알아본 담보는 한 번 연결해 두면 다음부터 자동으로 넣어요. 확인한 항목만 저장됩니다.</p></div>
 {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
 {% if not ai_on %}<p class="muted" style="margin:0;font-size:13px">증권 PDF·사진은 AI 키가 있어야 읽을 수 있어요. 엑셀은 AI 없이 바로 읽어요.</p>{% endif %}
 {% if found is none %}
@@ -9,13 +9,13 @@
   <section class="narrow"><div class="box">
     <h2>고객 선택</h2>
     <label for="cid" class="sr">고객</label>
-    <select id="cid" name="cid" class="ain" style="height:46px" required onchange="document.getElementById('nb').style.display=this.value==='new'?'flex':'none'"><option value="">고객 선택</option><option value="new">새 고객 (이름은 엑셀에서 읽기)</option>{% for cu in customers %}<option value="{{ cu.id }}" {{ 'selected' if cu.id==cid }}>{{ cu.name }} ({{ cu.birth }})</option>{% endfor %}</select>
-    <div class="af" id="nb" style="display:none"><label for="birth">새 고객 생년월일 8자리</label><input id="birth" name="birth" inputmode="numeric" maxlength="8" placeholder="19960401"><small>고객이 앱에 로그인할 때 쓰여요.</small></div>
+    <select id="cid" name="cid" class="ain" style="height:46px" required onchange="document.getElementById('nb').style.display=this.value==='new'?'flex':'none'"><option value="">고객 선택</option><option value="new">새 고객으로 만들기</option>{% for cu in customers %}<option value="{{ cu.id }}" {{ 'selected' if cu.id==cid }}>{{ cu.name }} ({{ cu.birth }})</option>{% endfor %}</select>
+    <div class="af" id="nb" style="display:none;flex-direction:column;gap:10px"><div class="af"><label for="birth">새 고객 생년월일 8자리</label><input id="birth" name="birth" inputmode="numeric" maxlength="8" placeholder="19960401"><small>고객이 앱에 로그인할 때 쓰여요.</small></div><div class="af"><label for="nname">새 고객 이름 <span class="muted" style="font-weight:400">(엑셀에 이름이 없을 때만)</span></label><input id="nname" name="name" maxlength="20" placeholder="비워 두면 엑셀에서 읽어요"></div></div>
   </div></section>
   <section class="wide"><div class="box">
     <h2>서류 올리기</h2>
-    <label class="drop" for="files"><span style="font-size:15px;font-weight:600">눌러서 파일 선택 (여러 개 가능)</span><span class="muted" style="font-size:13px" id="fl">보장분석 엑셀(.xlsx){% if ai_on %}, 증권 PDF·사진{% endif %}</span></label>
-    <input id="files" type="file" name="files" accept=".xlsx,.xlsm{% if ai_on %},image/*,application/pdf{% endif %}" multiple required class="sr" onchange="document.getElementById('fl').textContent=[...this.files].map(f=>f.name).join(', ')">
+    <label class="drop" for="files"><span style="font-size:15px;font-weight:600">눌러서 파일 선택 (여러 개 가능)</span><span class="muted" style="font-size:13px" id="fl">보장분석 엑셀(.xlsx, .xls){% if ai_on %}, 증권 PDF·사진{% endif %}</span></label>
+    <input id="files" type="file" name="files" accept=".xlsx,.xlsm,.xls{% if ai_on %},image/*,application/pdf{% endif %}" multiple required class="sr" onchange="document.getElementById('fl').textContent=[...this.files].map(f=>f.name).join(', ')">
     <button class="abtn" type="submit" style="align-self:flex-end">읽기</button>
   </div></section>
 </form>

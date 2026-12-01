@@ -510,6 +510,15 @@ def _contact_lines(insurers):
     return out or ["· 청구할 보험사 없음"]
 
 
+def _claim_phone(full):
+    """청구서 전화번호 칸: 기본은 고객 번호. 관리자 설정에서 '내 번호로 받기'를 켜면 담당자 번호.
+    고객 번호가 등록돼 있지 않으면 빈칸 대신 담당자 번호를 넣음."""
+    mine = bool(db.get_setting("claim_phone_mine"))
+    if mine or not _digits(full.get("c_phone") if full.get("minor") else full.get("phone")):
+        return ADVISOR.get("phone", "")
+    return ""
+
+
 def _do_send(req, c, tok):
     t = temp_get(tok)
     full = db.get_customer(c["id"], secrets=True)
@@ -519,7 +528,8 @@ def _do_send(req, c, tok):
     cust = dict(name=full["name"], rrn=full["rrn"], phone=full["phone"], address=full["address"],
                 bank=full["bank"], account=full["account"], minor=bool(full["minor"]), c_name=full["c_name"],
                 c_rrn=full["c_rrn"], c_phone=full["c_phone"], c_address=full["c_address"], relation=full["relation"],
-                advisor_phone=ADVISOR.get("phone", ""))   # 청구서 전화번호 칸은 모두 담당자 번호
+                advisor_phone=_claim_phone(full))
+
     ct = t.get("ct")
     if ct:   # 이번 청구만 계약자가 다름 → 청구서 계약자 칸
         cust.update(ct_name=ct["name"], ct_rrn=ct["rrn"])
@@ -1258,16 +1268,16 @@ def admin_autofill(req: Request, cid: int = 0):
 
 
 @app.post("/admin/autofill", response_class=HTMLResponse)
-async def admin_autofill_run(req: Request, cid: str = Form(""), birth: str = Form(""),
+async def admin_autofill_run(req: Request, cid: str = Form(""), birth: str = Form(""), name: str = Form(""),
                              files: list[UploadFile] = File(default=[])):
     if not _admin(req):
         return RedirectResponse("/admin", 303)
     data = [(u.filename, await u.read()) for u in files if u and u.filename]
     base = {"customers": db.list_customers(), "nav": "autofill", "ai_on": ai.available(), "insurers": claimpdf.INSURER_NAMES}
-    xl = [(n, d) for n, d in data if n.lower().endswith((".xlsx", ".xlsm"))]
+    xl = [(n, d) for n, d in data if n.lower().endswith((".xlsx", ".xlsm", ".xls"))]
     if xl:
         try:
-            parsed = excel_import.parse(xl[0][1], claimpdf.INSURER_NAMES)
+            parsed = excel_import.parse(xl[0][1], claimpdf.INSURER_NAMES, db.get_setting("xl_learn") or {})
         except Exception as e:
             return T.TemplateResponse(req, "admin/autofill.html", dict(base, cid=0, found=None, error=f"엑셀을 읽지 못했어요: {e}"))
         for it in parsed["items"]:
@@ -1275,10 +1285,13 @@ async def admin_autofill_run(req: Request, cid: str = Form(""), birth: str = For
         for it in parsed["extras"]:
             it["insurer"] = excel_import.norm_insurer(it["insurer"], claimpdf.INSURER_NAMES)
         if cid == "new":
-            name = parsed["name"]
-            if not name or len(_digits(birth)) != 8:
+            name = name.strip() or parsed["name"]
+            if not name:
                 return T.TemplateResponse(req, "admin/autofill.html", dict(base, cid=0, found=None,
-                                          error="새 고객으로 만들려면 생년월일 8자리를 넣어 주세요. (이름은 엑셀에서 읽어요)"))
+                                          error="엑셀에서 고객 이름을 찾지 못했어요. '새 고객 이름' 칸에 이름을 넣어 주세요."))
+            if len(_digits(birth)) != 8:
+                return T.TemplateResponse(req, "admin/autofill.html", dict(base, cid=0, found=None,
+                                          error="새 고객으로 만들려면 생년월일 8자리를 넣어 주세요."))
             target = {"new": True, "name": name, "birth": _digits(birth)}
         else:
             c = db.get_customer(int(cid or 0)) if (cid or "").isdigit() else None
@@ -1286,7 +1299,8 @@ async def admin_autofill_run(req: Request, cid: str = Form(""), birth: str = For
                 return T.TemplateResponse(req, "admin/autofill.html", dict(base, cid=0, found=None, error="고객을 골라 주세요."))
             target = {"new": False, "id": c["id"], "name": c["name"]}
         tok = temp_put({"kind": "excel", "parsed": parsed, "target": target})
-        return T.TemplateResponse(req, "admin/autofill_excel.html", dict(base, p=parsed, tok=tok, target=target, fname=xl[0][0]))
+        return T.TemplateResponse(req, "admin/autofill_excel.html", dict(base, p=parsed, tok=tok, target=target, fname=xl[0][0],
+                                                                          item_names=excel_import.ITEM_NAMES))
     # 엑셀이 아니면 AI로 읽기 (API 키가 있을 때만)
     cid_i = int(cid) if (cid or "").isdigit() else 0
     tpl = db.get_setting("template") or []
@@ -1322,9 +1336,33 @@ async def admin_autofill_excel_apply(req: Request, tok: str):
             chosen.append(dict(it, amount=amt, insurer=form.get(f"ins{i}") or it["insurer"],
                                parts=it["parts"] if keep_parts else []))
     ex = set(form.getlist("ex"))
-    chosen += [{"grp": "기타 보장", "item": e["item"], "amount": e["amount"], "insurer": e["insurer"],
-                "parts": e.get("parts") if len(e.get("parts") or []) > 1 else []}
-               for i, e in enumerate(p["extras"]) if str(i) in ex]
+    grp_of = dict((i, g) for g, i in excel_import.ITEMS)
+    learn = db.get_setting("xl_learn") or {}
+    remember = form.get("remember") == "1"
+    for i, e in enumerate(p["extras"]):
+        to = form.get(f"map{i}") or ""
+        if remember and e.get("key") and (to or e.get("learned")):
+            learn[e["key"]] = to or excel_import.EXTRA      # 고른 연결 기억 (기억해 둔 걸 '기타'로 되돌린 것도)
+        if to == excel_import.SKIP:
+            continue
+        if to in grp_of:     # 앱 항목으로 연결 → 그 항목 금액을 이 담보로 채움
+            amt = "가입" if to in ("실손의료비", "운전자 보험") else e["amount"]
+            row = {"grp": grp_of[to], "item": to, "amount": amt, "insurer": e["insurer"],
+                   "parts": e.get("parts") if len(e.get("parts") or []) > 1 and amt != "가입" else []}
+            old = next((x for x in chosen if x["item"] == to), None)
+            if old is None:
+                chosen.append(row)
+            elif old.get("_from_extra") is None or (report.to_num(amt) or 0) > (report.to_num(old["amount"]) or 0):
+                old.update(row)
+            next(x for x in chosen if x["item"] == to)["_from_extra"] = True
+            continue
+        if str(i) in ex:
+            chosen.append({"grp": "기타 보장", "item": e["item"], "amount": e["amount"], "insurer": e["insurer"],
+                           "parts": e.get("parts") if len(e.get("parts") or []) > 1 else []})
+    for x in chosen:
+        x.pop("_from_extra", None)
+    if remember:
+        db.set_setting("xl_learn", learn)
     db.merge_coverages(cid, chosen)
     if form.get("pols"):
         db.replace_policies(cid, [{"insurer": x["insurer"], "product": x["product"], "premium": x["premium"],
@@ -1343,12 +1381,37 @@ def admin_settings(req: Request, saved: int = 0, applied: int = -1):
     return T.TemplateResponse(req, "admin/settings.html", {"tpl": db.get_setting("template"), "phones": db.get_setting("phones"),
                                                            "nav": "settings", "saved": saved, "applied": applied,
                                                            "insurers": claimpdf.INSURER_NAMES, "lines": db.get_setting("claimlines") or {},
-                                                           "msgs": _status_msgs()})
+                                                           "msgs": _status_msgs(), "claim_mine": bool(db.get_setting("claim_phone_mine")),
+                                                           "xl_learn": sorted((db.get_setting("xl_learn") or {}).items())})
 
 
 def _status_msgs():
     saved = db.get_setting("status_msgs") or {}
     return {k: (saved.get(k) or v) for k, v in defaults.STATUS_MSGS.items()}
+
+
+@app.post("/admin/settings/claimphone")
+async def admin_claim_phone(req: Request):
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    db.set_setting("claim_phone_mine", f.get("mine") == "1")
+    return RedirectResponse("/admin/settings?saved=3#claimphone", 303)
+
+
+@app.post("/admin/settings/xl_learn")
+async def admin_xl_learn(req: Request):
+    """기억해 둔 엑셀 담보 연결 지우기 (하나 또는 전부)"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    learn = db.get_setting("xl_learn") or {}
+    if f.get("all"):
+        learn = {}
+    else:
+        learn.pop(f.get("key") or "", None)
+    db.set_setting("xl_learn", learn)
+    return RedirectResponse("/admin/settings#xllearn", 303)
 
 
 @app.post("/admin/settings/msgs")
