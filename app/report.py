@@ -174,3 +174,83 @@ def next_sangryeong(birth, today=None):
         if d > today:
             return d, ins_age(birth, today), ins_age(birth, d)
     return None
+
+
+# ---------- 면책·감액 ----------
+_HEALTH = re.compile(r"건강|암|종합|어린이|자녀|태아|뇌|심장|심혈|ci|3대|간편|유병|통합|보장|질병|케어", re.I)
+_NOT = re.compile(r"실손|실비|의료비|운전자|자동차|화재보험|주택|연금|저축|여행|펫|반려|배상")
+_DENTAL = re.compile(r"치아|덴탈|dental|덴티|임플란트", re.I)
+_MJ_ITEMS = (("암 진단비", "암"), ("뇌혈관 진단비", "뇌"), ("심혈관 진단비", "심장"))
+
+
+def wait_auto(policy, coverages):
+    """상품을 보고 정하는 기본값: 모든 상품 12개월 50% 감액 (실손 제외),
+    건강보험(암·뇌·심장 진단비가 있는 보험)은 여기에 그 진단비 면책 90일. 관리자가 보험마다 고치거나 표시를 끌 수 있음."""
+    prod = policy.get("product") or ""
+    if policy.get("is_silson") or re.search(r"실손|실비", prod):
+        return {"kind": "none", "mj": 0, "gm": 0, "gr": 50, "what": ""}
+    if _DENTAL.search(prod):
+        return {"kind": "dental", "mj": 0, "gm": 12, "gr": 50, "what": "치아 치료"}
+    if _NOT.search(prod):
+        return {"kind": "other", "mj": 0, "gm": 12, "gr": 50, "what": ""}
+    ins = policy.get("insurer")
+    has = [short for item, short in _MJ_ITEMS
+           if any(c["item"] == item and (to_num(c.get("amount")) or 0) > 0 and
+                  (c.get("insurer") == ins or any(x.get("insurer") == ins for x in (c.get("parts") or [])))
+                  for c in coverages)]
+    if has or _HEALTH.search(prod):
+        return {"kind": "health", "mj": 90, "gm": 12, "gr": 50, "what": "·".join(has or [s for _, s in _MJ_ITEMS]) + " 진단비"}
+    return {"kind": "other", "mj": 0, "gm": 12, "gr": 50, "what": ""}
+
+
+def _int(v, default):
+    v = "".join(ch for ch in str(v if v is not None else "") if ch.isdigit())
+    return int(v) if v else default
+
+
+def _join(policy):
+    import datetime as _dt
+    d = "".join(ch for ch in (policy.get("join_date") or "") if ch.isdigit())
+    try:
+        if len(d) >= 8:
+            return _dt.date(int(d[:4]), int(d[4:6]), int(d[6:8]))
+        if len(d) == 6:
+            return _dt.date(int(d[:4]), int(d[4:6]), 1)
+    except ValueError:
+        return None
+    return None
+
+
+def wait_info(policy, coverages, today=None):
+    """면책·감액 상태. 다 끝났거나 해당 없으면 None.
+    면책: 가입일 + N일 되는 날부터 보장. 감액: 가입일 + N개월 되는 날부터 100%."""
+    import datetime as _dt
+    today = today or _dt.date.today()
+    if str(policy.get("wait_off") or "") == "1":     # 관리자가 '표시 안 함'
+        return None
+    auto = wait_auto(policy, coverages)
+    mj = _int(policy.get("mj_days"), auto["mj"])
+    gm = _int(policy.get("gm_months"), auto["gm"])
+    gr = _int(policy.get("gm_rate"), auto["gr"]) or 50
+    d = _join(policy)
+    if not d or (mj <= 0 and gm <= 0):
+        return None
+    mj_end = d + _dt.timedelta(days=mj) if mj > 0 else None
+    gm_end = _add_months(d, gm) if gm > 0 else None
+    if mj_end and today < mj_end:
+        stage, nxt = "면책", mj_end
+    elif gm_end and today < gm_end:
+        stage, nxt = "감액", gm_end
+    else:
+        return None
+    last = max(x for x in (mj_end, gm_end) if x)
+    span = max((last - d).days, 1)
+    pct = lambda x: round(min(max((x - d).days / span, 0), 1) * 100, 1)
+    fmt = lambda x: f"{x.year}.{x.month:02d}.{x.day:02d}" if x else ""
+    prev = lambda x: fmt(x - _dt.timedelta(days=1)) if x else ""
+    what = auto["what"] or ("암·뇌·심장 진단비" if mj else "")
+    name = (policy.get("product") or "").strip() or f"{policy.get('insurer', '')} 보험"
+    return {"stage": stage, "next": fmt(nxt), "next_md": f"{nxt.month}.{nxt.day}", "dday": (nxt - today).days,
+            "mj": mj, "gm": gm, "gr": gr, "what": what, "name": name, "insurer": policy.get("insurer", ""),
+            "join": fmt(d), "mj_end": fmt(mj_end), "mj_last": prev(mj_end), "gm_end": fmt(gm_end), "gm_last": prev(gm_end),
+            "now_pct": pct(today), "mj_pct": pct(mj_end) if mj_end else 0, "kind": auto["kind"]}

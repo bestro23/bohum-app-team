@@ -795,3 +795,39 @@ _wb = _ox.Workbook(); _wb.active["A1"] = "메모만 있는 파일"; _b = _io.Byt
 r = a.post("/admin/autofill", data={"cid": "new", "birth": "19800103"}, files=[("files", ("memo.xlsx", _b.getvalue(), "application/octet-stream"))])
 assert "보장 표를 찾지 못했어요" in r.text
 print("EXCEL FORMATS OK")
+
+# ---- 면책·감액
+import datetime as _dtw
+from app import report as _rp
+_t = _dtw.date(2026, 12, 1)
+_cov = [{"item": "암 진단비", "amount": "3000", "insurer": "현대해상", "parts": []}]
+_w = _rp.wait_info({"insurer": "현대해상", "product": "굿앤굿 건강보험", "join_date": "2026.10.20"}, _cov, _t)
+assert _w["stage"] == "면책" and _w["mj_end"] == "2027.01.18" and _w["dday"] == 48 and _w["gm_end"] == "2027.10.20" and _w["what"] == "암 진단비"
+_w = _rp.wait_info({"insurer": "메리츠화재", "product": "알파Plus", "join_date": "2026.03.02"}, _cov, _t)
+assert _w["stage"] == "감액" and _w["mj"] == 0 and _w["next"] == "2027.03.02", "모든 새 상품 1년 감액"
+_w = _rp.wait_info({"insurer": "라이나생명", "product": "치아보험", "join_date": "2026.06.15", "gm_months": "24", "gm_rate": "50"}, [], _t)
+assert _w["stage"] == "감액" and _w["next"] == "2028.06.15", "기간 고치기"
+assert _rp.wait_info({"insurer": "DB손해보험", "product": "실손의료비", "join_date": "2026.11.01", "is_silson": 1}, [], _t) is None
+assert _rp.wait_info({"insurer": "현대해상", "product": "건강보험", "join_date": "2026.10.20", "wait_off": "1"}, _cov, _t) is None, "표시 끄기"
+assert _rp.wait_info({"insurer": "현대해상", "product": "건강보험", "join_date": "2020.01.01"}, _cov, _t) is None, "다 끝남"
+# 화면: 고객 첫 화면 + 영업 알림 + 관리자 설정
+_jd = (_dtw.date.today() - _dtw.timedelta(days=30)).strftime("%Y.%m.%d")
+_f = [("name", "면책고객"), ("birth", "19900303"), ("gen", "자동"), ("cv_grp", "진단비"), ("cv_item", "암 진단비"), ("cv_amount", "3000"), ("cv_rec", "5000"), ("cv_ins", "현대해상"),
+      ("pl_wform", "1"), ("pl_ins", "현대해상"), ("pl_product", "건강보험"), ("pl_premium", "50,000"), ("pl_date", _jd), ("pl_term", "20년납"), ("pl_mj", ""), ("pl_gm", ""), ("pl_gr", ""), ("pl_wshow", "0"),
+      ("pl_ins", "라이나생명"), ("pl_product", "치아보험"), ("pl_premium", "20,000"), ("pl_date", _jd), ("pl_term", "10년납"), ("pl_mj", ""), ("pl_gm", ""), ("pl_gr", "")]
+r = a.post("/admin/customer/new", content=urlencode(_f), headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+_wid = r.headers["location"].split("/")[3].split("?")[0]
+_pg = a.get(f"/admin/customer/{_wid}").text
+assert "지금 면책 중" in _pg and "고객에게 표시 안 함" in _pg, "치아보험은 표시 꺼짐"
+_wc = TestClient(app); _wc.post("/login", data={"name": "면책고객", "birth": "19900303"}); _wc.post("/consent", data=CONSENT)
+_h = _wc.get("/report").text
+assert "보장 시작 안내" in _h and "60일" in _h and "건강보험 50% 감액" in _h and "치아보험" not in _h.split("보장 시작 안내")[1].split("hm-me")[0]
+assert _h.index("보장 시작 안내") < _h.index('class="hm-me"'), "배너와 연락처 사이"
+_s = a.get("/admin/sales").text
+assert "면책·감액 기간" in _s and "면책고객" in _s and "D-60" in _s and "보장이 시작돼요" in _s
+# 기간 고치기: 면책 0 → 감액만
+_f2 = [x if x[0] != "pl_mj" else ("pl_mj", "0") for x in _f]
+a.post(f"/admin/customer/{_wid}", content=urlencode(_f2), headers={"content-type": "application/x-www-form-urlencoded"})
+_h = _wc.get("/report").text
+assert "50% 감액 중" in _h and "면책 중" not in _h
+print("WAIT OK")

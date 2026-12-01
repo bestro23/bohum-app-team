@@ -73,7 +73,8 @@
 
     <section class="box">
       <div style="display:flex;justify-content:space-between;align-items:center"><h2>가입 보험</h2><button type="button" class="abtn ghost" style="height:34px" onclick="addPol()">추가</button></div>
-      <small class="muted" style="font-size:12px">실손 보험에 체크해 두면 청구할 때 그 보험사 청구서가 자동으로 만들어져요.</small>
+      <small class="muted" style="font-size:12px">실손 보험에 체크해 두면 청구할 때 그 보험사 청구서가 자동으로 만들어져요. 가입일이 있는 보험은 모두 12개월 50% 감액으로 표시돼요(실손 제외). 암·뇌·심장 진단비가 있는 보험은 그 진단비 면책 90일도 함께예요. 기간은 칸에 숫자를 넣어 고치고, 면책·감액이 없는 상품은 '고객에게 표시'를 꺼 주세요.</small>
+      <input type="hidden" name="pl_wform" value="1">
       <div id="pols" style="display:flex;flex-direction:column;gap:10px">
       {% for p in c.policies %}
         <div class="pol" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:10px;border-top:1px solid #E6EAF1">
@@ -83,6 +84,13 @@
           <input class="ain" name="pl_date" value="{{ p.join_date }}" placeholder="가입일 (2021.04.08)" aria-label="가입일">
           <input class="ain" name="pl_term" value="{{ p.term }}" placeholder="납기/만기 (20년납 100세만기)" aria-label="납기/만기">
           <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" name="pl_silson" value="{{ loop.index0 }}" {{ 'checked' if p.is_silson }}> 실손 보험</label>
+          {% set au = waits[loop.index0][0] %}{% set wi = waits[loop.index0][1] %}
+          <div class="pw"><label class="pw-on"><input type="checkbox" name="pl_wshow" value="{{ loop.index0 }}" {{ '' if p.wait_off == '1' else 'checked' }}> 면책·감액 고객에게 표시</label>
+            <label>면책 <input class="ain" name="pl_mj" value="{{ p.mj_days or '' }}" placeholder="{{ au.mj }}" inputmode="numeric" maxlength="4" aria-label="면책 일수">일</label>
+            <label>감액 <input class="ain" name="pl_gm" value="{{ p.gm_months or '' }}" placeholder="{{ au.gm }}" inputmode="numeric" maxlength="3" aria-label="감액 개월">개월</label>
+            <label><input class="ain" name="pl_gr" value="{{ p.gm_rate or '' }}" placeholder="{{ au.gr }}" inputmode="numeric" maxlength="3" aria-label="감액 비율">%</label>
+            <small class="pw-st {{ 'on' if wi }}">{% if wi %}지금 {{ wi.stage }} 중 · {% if wi.stage == '면책' %}{{ wi.next }} 보장 시작{% else %}{{ wi.next }}부터 100%{% endif %} (D-{{ wi.dday }}){% elif p.wait_off == '1' %}고객에게 표시 안 함{% elif not p.join_date %}가입일을 넣으면 계산돼요{% else %}면책·감액 없음 또는 이미 끝남{% endif %}</small>
+          </div>
         </div>
       {% endfor %}
       </div>
@@ -140,7 +148,7 @@
 </form>
 {% endif %}
 <template id="covrow"><tr><td style="padding-left:16px"><input class="ain" name="cv_grp" placeholder="묶음" style="width:130px"></td><td><input class="ain" name="cv_item" placeholder="항목 이름" style="width:210px"></td><td><input class="ain" name="cv_amount" style="width:100px;text-align:right"></td><td><input class="ain" name="cv_rec" style="width:100px;text-align:right;background:#F4F6FA"></td><td class="inscell"><select class="ain single" name="cv_ins" style="width:150px"><option value="">선택</option>{% for n in insurers %}<option>{{ n }}</option>{% endfor %}</select><div class="pairs"></div><input type="hidden" name="cv_parts" value="[]"><button type="button" class="splitbtn" onclick="splitRow(this)">여러 보험사</button></td><td></td></tr></template>
-<template id="polrow"><div class="pol" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:10px;border-top:1px solid #E6EAF1"><select class="ain" name="pl_ins"><option value="">보험사 선택</option>{% for n in insurers %}<option>{{ n }}</option>{% endfor %}</select><input class="ain" name="pl_product" placeholder="상품명"><input class="ain" name="pl_premium" placeholder="월 보험료"><input class="ain" name="pl_date" placeholder="가입일 (2021.04.08)"><input class="ain" name="pl_term" placeholder="납기/만기 (20년납 100세만기)"><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" name="pl_silson"> 실손 보험</label></div></template>
+<template id="polrow"><div class="pol" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:10px;border-top:1px solid #E6EAF1"><select class="ain" name="pl_ins"><option value="">보험사 선택</option>{% for n in insurers %}<option>{{ n }}</option>{% endfor %}</select><input class="ain" name="pl_product" placeholder="상품명"><input class="ain" name="pl_premium" placeholder="월 보험료"><input class="ain" name="pl_date" placeholder="가입일 (2021.04.08)"><input class="ain" name="pl_term" placeholder="납기/만기 (20년납 100세만기)"><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" name="pl_silson"> 실손 보험</label><div class="pw"><label class="pw-on"><input type="checkbox" name="pl_wshow" checked> 면책·감액 고객에게 표시</label><label>면책 <input class="ain" name="pl_mj" placeholder="자동" inputmode="numeric" maxlength="4" aria-label="면책 일수">일</label><label>감액 <input class="ain" name="pl_gm" placeholder="자동" inputmode="numeric" maxlength="3" aria-label="감액 개월">개월</label><label><input class="ain" name="pl_gr" placeholder="50" inputmode="numeric" maxlength="3" aria-label="감액 비율">%</label><small class="pw-st">저장하면 계산돼요</small></div></div></template>
 <script>
 
 function tr_(el){return el.closest('tr');}
@@ -179,7 +187,7 @@ function splitRow(b){var td=b.closest('td');var cur=td.querySelector('select.sin
 document.querySelectorAll('td.inscell').forEach(function(td){try{var ps=JSON.parse(td.querySelector('input[name=cv_parts]').value||'[]');if(ps.length>1)setSplit(td,ps);}catch(e){}});
 function addCov(){document.querySelector('#covtbl tbody').appendChild(document.getElementById('covrow').content.cloneNode(true));}
 function addPol(){var box=document.getElementById('pols');box.appendChild(document.getElementById('polrow').content.cloneNode(true));renum();}
-function renum(){document.querySelectorAll('#pols .pol input[name=pl_silson]').forEach(function(x,i){x.value=i;});}
+function renum(){document.querySelectorAll('#pols .pol input[name=pl_silson]').forEach(function(x,i){x.value=i;});document.querySelectorAll('#pols .pol input[name=pl_wshow]').forEach(function(x,i){x.value=i;});}
 renum();
 var PERIODS={{ periods|tojson }};
 function guessGen(){var sel=document.getElementById('gen'),h=document.getElementById('genhint');if(sel.value!=='자동'){h.textContent='';return;}

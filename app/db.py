@@ -126,7 +126,8 @@ def init():
             if col not in cols:
                 c.execute(f"ALTER TABLE customers ADD COLUMN {col} TEXT DEFAULT ''")
         pcols = {r["name"] for r in c.execute("PRAGMA table_info(policies)")}
-        for col in ("join_date", "term"):
+        # 2026-12: 면책 일수·감액 개월·감액 비율 (빈칸 = 상품 보고 자동)
+        for col in ("join_date", "term", "mj_days", "gm_months", "gm_rate", "wait_off"):
             if col not in pcols:
                 c.execute(f"ALTER TABLE policies ADD COLUMN {col} TEXT DEFAULT ''")
         if "parts" not in {r["name"] for r in c.execute("PRAGMA table_info(coverages)")}:
@@ -341,13 +342,19 @@ def replace_coverages(cid, rows):
 
 
 def replace_policies(cid, rows):
+    WK = ("mj_days", "gm_months", "gm_rate", "wait_off")
     with conn() as c:
+        # 엑셀로 다시 채울 때도 직접 고쳐 둔 면책·감액 값은 같은 보험(보험사+상품)이면 그대로 둠
+        old = {(r["insurer"], r["product"]): r for r in c.execute("SELECT * FROM policies WHERE customer_id=?", (cid,))}
         c.execute("DELETE FROM policies WHERE customer_id=?", (cid,))
         for r in rows:
             if r.get("insurer"):
-                c.execute("INSERT INTO policies(customer_id, insurer, product, premium, is_silson, join_date, term) VALUES(?,?,?,?,?,?,?)",
+                prev = old.get((r["insurer"], r.get("product", "")))
+                w = [str(r[k]).strip() if k in r else (prev[k] if prev else "") for k in WK]
+                c.execute("INSERT INTO policies(customer_id, insurer, product, premium, is_silson, join_date, term, mj_days, gm_months, gm_rate, wait_off) "
+                          "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                           (cid, r["insurer"], r.get("product", ""), r.get("premium", ""), 1 if r.get("is_silson") else 0,
-                           r.get("join_date", ""), r.get("term", "")))
+                           r.get("join_date", ""), r.get("term", ""), *w))
 
 
 def delete_customer(cid):

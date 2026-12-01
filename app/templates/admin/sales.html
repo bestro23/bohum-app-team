@@ -28,6 +28,21 @@
     </tbody></table></div>
 </section>
 
+<section class="panel sales" id="waits">
+  <div class="sh"><h2>면책·감액 기간</h2><span class="muted">면책이 끝나 보장이 시작되거나 감액이 끝나 100%가 되는 고객 · 7일 안에 끝나는 고객은 노란 줄이에요</span></div>
+  <div class="scroll"><table class="tbl nw">
+    <thead><tr><th>이름</th><th>보험</th><th>가입일</th><th>지금</th><th>다음 날짜</th><th>남은 날</th><th><span class="sr">안내 문자</span></th><th><span class="sr">바로가기</span></th></tr></thead>
+    <tbody>
+    {% for x in waits %}<tr{% if x.dday <= 7 %} class="soon"{% endif %}>
+      <td style="font-weight:600">{{ x.c.name }}</td><td>{{ x.insurer }} <span class="muted">{{ x.name if x.name != (x.insurer ~ ' 보험') }}</span></td><td class="muted">{{ x.join }}</td>
+      <td><span class="wtag {{ 'mj' if x.stage == '면책' else 'gm' }}">{{ '면책 중' if x.stage == '면책' else (x.gr ~ '% 감액 중') }}</span></td>
+      <td>{% if x.stage == '면책' %}{{ x.next }} 보장 시작{% else %}{{ x.next }} 100% 보장{% endif %}</td>
+      <td><span class="dd {{ 'hot' if x.dday <= 7 }}">D-{{ x.dday }}</span></td>
+      <td><button type="button" class="abtn {{ '' if x.dday <= 7 else 'ghost' }}" style="height:34px;font-size:13px" data-msg="{{ x.msg }}" onclick="cpMsg(this)">안내 문자 복사</button></td>{{ acts(x.c.id) }}
+    </tr>{% else %}<tr><td colspan="8" class="empty">면책·감액 기간인 보험이 없어요. 고객 화면의 가입 보험에 가입일이 있어야 계산돼요.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
 <section class="panel sales">
   <div class="sh"><h2>상령일 다가오는 고객</h2><span class="muted">보험나이가 바뀌기 전 60일 · 보험료가 오르기 전에 점검을 권해 보세요</span></div>
   <div class="scroll"><table class="tbl nw">
@@ -82,4 +97,10 @@
     </tr>{% else %}<tr><td colspan="4" class="empty">최근 7일 동안 접속한 고객이 없어요.</td></tr>{% endfor %}
     </tbody></table></div>
 </section>
+<script>
+function cpMsg(btn){var t=btn.getAttribute('data-msg');
+  var ok=function(){var o=btn.textContent;btn.textContent='복사했어요 ✓';setTimeout(function(){btn.textContent=o},1500)};
+  var old=function(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var d=false;try{d=document.execCommand('copy')}catch(e){}ta.remove();if(d){ok()}else{prompt('아래 문구를 복사하세요',t)}};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,old)}else{old()}}
+</script>
 {% endblock %}

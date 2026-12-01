@@ -273,7 +273,9 @@ def _report(req, tpl):
             pols.append({"insurer": ins, "product": f"가입 담보 {n}개", "premium": "", "phone": phones.get(ins, "")})
             seen.add(ins)
     claim_open = sum(1 for k in db.list_claims(c["id"]) if k["status"] in ("접수", "보험사 청구", "서류 보완"))
-    return T.TemplateResponse(req, tpl, {"claim_open": claim_open, "banners": banner.visible(), "c": c, "groups": groups, "counts": counts, "pols": pols, "extras": extras, "prem_total": prem_total, "prem_by": prem_by,
+    waits = [w for w in (report.wait_info(p, c["coverages"]) for p in c["policies"]) if w]
+    waits.sort(key=lambda w: w["dday"])
+    return T.TemplateResponse(req, tpl, {"waits": waits, "claim_open": claim_open, "banners": banner.visible(), "c": c, "groups": groups, "counts": counts, "pols": pols, "extras": extras, "prem_total": prem_total, "prem_by": prem_by,
                                                              "today": datetime.date.today()})
 
 
@@ -792,6 +794,7 @@ def admin_customer(req: Request, cid: str, saved: int = 0):
             return RedirectResponse("/admin", 303)
     ctx = _edit_ctx(c)
     ctx["saved"] = saved
+    ctx["waits"] = [(report.wait_auto(p, c["coverages"]), report.wait_info(p, c["coverages"])) for p in c["policies"]]
     ctx["today"] = datetime.date.today().isoformat()
     ctx["memos"] = db.list_memos(c["id"]) if c["id"] != "new" else []
     ctx["claims"] = db.list_claims(c["id"]) if c["id"] != "new" else []
@@ -868,12 +871,16 @@ async def admin_save(req: Request, cid: str):
     db.replace_coverages(new_id, covs)
     pols = []
     sil = set(form.getlist("pl_silson"))
+    wshow = set(form.getlist("pl_wshow"))
     n_pl = len(form.getlist("pl_ins"))
     padp = lambda xs: list(xs) + [""] * (n_pl - len(xs))
-    for i, (ins, prod, prem, jd, tm) in enumerate(zip(form.getlist("pl_ins"), padp(form.getlist("pl_product")), padp(form.getlist("pl_premium")),
-                                                      padp(form.getlist("pl_date")), padp(form.getlist("pl_term")))):
+    for i, (ins, prod, prem, jd, tm, mj, gm, gr) in enumerate(zip(form.getlist("pl_ins"), padp(form.getlist("pl_product")), padp(form.getlist("pl_premium")),
+                                                      padp(form.getlist("pl_date")), padp(form.getlist("pl_term")),
+                                                      padp(form.getlist("pl_mj")), padp(form.getlist("pl_gm")), padp(form.getlist("pl_gr")))):
+        dg = lambda v: "".join(ch for ch in v if ch.isdigit())[:4]
         pols.append({"insurer": ins, "product": prod.strip(), "premium": prem.strip(), "is_silson": str(i) in sil,
-                     "join_date": jd.strip(), "term": tm.strip()})
+                     "join_date": jd.strip(), "term": tm.strip(), "mj_days": dg(mj), "gm_months": dg(gm), "gm_rate": dg(gr),
+                     **({"wait_off": "" if str(i) in wshow else "1"} if form.get("pl_wform") else {})})
     db.replace_policies(new_id, pols)
     return RedirectResponse(f"/admin/customer/{new_id}?saved=1", 303)
 
@@ -886,13 +893,28 @@ def admin_delete(req: Request, cid: int):
     return RedirectResponse("/admin", 303)
 
 
+def _wait_msg(cu, w):
+    """면책·감액이 끝날 때 고객에게 보낼 안내 문자"""
+    who = f"{cu['name']}님, 담당 {ADVISOR['name']} {ADVISOR['title']}입니다."
+    d = w["next"]
+    y, m, dd = d.split(".")
+    when = f"{int(m)}월 {int(dd)}일"
+    if w["stage"] == "면책":
+        t = f"{who}\n{when}부터 {w['name']}의 {w['what']} 보장이 시작돼요."
+        if w["gm_end"] and w["gm_end"] > w["next"]:
+            gy, gmm, gd = w["gm_last"].split(".")
+            t += f"\n{gy}년 {int(gmm)}월 {int(gd)}일까지는 {w['gr']}%만 나오니 참고해 주세요."
+        return t + "\n궁금한 점은 언제든 연락 주세요."
+    return f"{who}\n{when}부터 {w['name']} 보장이 100%로 올라가요.\n궁금한 점은 언제든 연락 주세요."
+
+
 @app.get("/admin/sales", response_class=HTMLResponse)
 def admin_sales(req: Request):
     if not _admin(req):
         return RedirectResponse("/admin", 303)
     import datetime as _dt
     today = _dt.date.today()
-    sang, pay, seen, old = [], [], [], []
+    sang, pay, seen, old, waits = [], [], [], [], []
     year_ago = (today - _dt.timedelta(days=365)).strftime("%Y-%m-%d")
     week_ago = (today - _dt.timedelta(days=7)).strftime("%Y-%m-%d")
     for cu in db.list_customers():
@@ -901,6 +923,9 @@ def admin_sales(req: Request):
         if ns and (ns[0] - today).days <= 60:
             sang.append(dict(c=cu, date=ns[0], dday=(ns[0] - today).days, now=ns[1], next=ns[2]))
         for p in full["policies"]:
+            w = report.wait_info(p, full["coverages"], today)
+            if w:
+                waits.append(dict(w, c=cu, msg=_wait_msg(cu, w)))
             end = report.pay_end(p, cu["birth"])
             if not end:
                 continue
@@ -913,10 +938,11 @@ def admin_sales(req: Request):
         if (cu.get("last_seen") or "") >= week_ago:
             seen.append(cu)
     sang.sort(key=lambda x: x["dday"])
+    waits.sort(key=lambda x: x["dday"])
     pay.sort(key=lambda x: x["left"])
     seen.sort(key=lambda x: x["last_seen"], reverse=True)
     old.sort(key=lambda x: x["updated_at"])
-    return T.TemplateResponse(req, "admin/sales.html", {"asks": db.list_asks(), "sang": sang, "pay": pay, "seen": seen, "old": old, "nav": "sales"})
+    return T.TemplateResponse(req, "admin/sales.html", {"asks": db.list_asks(), "sang": sang, "pay": pay, "seen": seen, "old": old, "waits": waits, "nav": "sales"})
 
 
 @app.get("/admin/claims", response_class=HTMLResponse)
