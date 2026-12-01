@@ -894,23 +894,54 @@ def admin_delete(req: Request, cid: int):
     return RedirectResponse("/admin", 303)
 
 
-def _wait_msg(cu, w):
-    """면책·감액이 끝날 때 고객에게 보낼 안내 문자"""
+def _wait_events(cu, full, today):
+    """영업 알림용: 보험마다 다가오는 끝나는 날 1건 + 최근 30일 안에 끝난 날"""
+    out = []
+    for p in full["policies"]:
+        w = report.wait_dates(p, full["coverages"])
+        if not w:
+            continue
+        ins = p.get("insurer", "")
+        base = {"c": cu, "insurer": ins, "name": w["name"], "gr": w["gr"], "what": w["what"], "pid": p.get("id")}
+        ends = [("면책", w["mj_end"]), ("감액", w["gm_end"])]
+        nxt = next(((k, e) for k, e in ends if e and today < e), None)
+        if nxt:
+            later = w["gm_end"] if nxt[0] == "면책" and w["gm_end"] and w["gm_end"] > nxt[1] else None
+            out.append(dict(base, kind=nxt[0], date=nxt[1], dday=(nxt[1] - today).days, done=False, later=later))
+        for k, e in ends:
+            if e and today - datetime.timedelta(days=30) <= e <= today:
+                out.append(dict(base, kind=k, date=e, dday=(e - today).days, done=True, later=None))
+    for x in out:
+        x["msg"] = _wait_msg(cu, x)
+        x["md"] = f"{x['date'].month}월 {x['date'].day}일"
+    return out
+
+
+def _wait_msg(cu, x):
+    """면책·감액이 끝날 때(또는 끝난 뒤) 고객에게 보낼 안내 문자"""
     who = f"{cu['name']}님, 담당 {ADVISOR['name']} {ADVISOR['title']}입니다."
-    d = w["next"]
-    y, m, dd = d.split(".")
-    when = f"{int(m)}월 {int(dd)}일"
-    if w["stage"] == "면책":
-        t = f"{who}\n{when}부터 {w['name']}의 {w['what']} 보장이 시작돼요."
-        if w["gm_end"] and w["gm_end"] > w["next"]:
-            gy, gmm, gd = w["gm_last"].split(".")
-            t += f"\n{gy}년 {int(gmm)}월 {int(gd)}일까지는 {w['gr']}%만 나오니 참고해 주세요."
+    d = x["date"]
+    when = f"{d.month}월 {d.day}일"
+    if x["kind"] == "면책":
+        t = f"{who}\n{when}부터 {x['name']}의 {x['what']} 보장이 {'시작됐어요' if x['done'] else '시작돼요'}."
+        if x.get("later"):
+            last = x["later"] - datetime.timedelta(days=1)
+            t += f"\n{last.year}년 {last.month}월 {last.day}일까지는 {x['gr']}%만 나오니 참고해 주세요."
         return t + "\n궁금한 점은 언제든 연락 주세요."
-    return f"{who}\n{when}부터 {w['name']} 보장이 100%로 올라가요.\n궁금한 점은 언제든 연락 주세요."
+    return f"{who}\n{when}부터 {x['name']} 보장이 100%로 {'올라갔어요' if x['done'] else '올라가요'}.\n궁금한 점은 언제든 연락 주세요."
+
+
+@app.post("/admin/wait/{pid}/off")
+def admin_wait_off(req: Request, pid: int):
+    """영업 알림에서 바로 '면책·감액 표시 끄기' (고객 보장 화면에서 다시 켤 수 있음)"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    db.set_wait_off(pid, True)
+    return RedirectResponse("/admin/sales?off=1#waits", 303)
 
 
 @app.get("/admin/sales", response_class=HTMLResponse)
-def admin_sales(req: Request):
+def admin_sales(req: Request, off: int = 0):
     if not _admin(req):
         return RedirectResponse("/admin", 303)
     import datetime as _dt
@@ -923,10 +954,8 @@ def admin_sales(req: Request):
         ns = report.next_sangryeong(cu["birth"], today)
         if ns and (ns[0] - today).days <= 60:
             sang.append(dict(c=cu, date=ns[0], dday=(ns[0] - today).days, now=ns[1], next=ns[2]))
+        waits += _wait_events(cu, full, waitalert.today_kst())
         for p in full["policies"]:
-            w = report.wait_info(p, full["coverages"], today)
-            if w:
-                waits.append(dict(w, c=cu, msg=_wait_msg(cu, w)))
             end = report.pay_end(p, cu["birth"])
             if not end:
                 continue
@@ -939,11 +968,14 @@ def admin_sales(req: Request):
         if (cu.get("last_seen") or "") >= week_ago:
             seen.append(cu)
     sang.sort(key=lambda x: x["dday"])
-    waits.sort(key=lambda x: x["dday"])
+    w_soon = sorted([x for x in waits if not x["done"] and x["dday"] <= 7], key=lambda x: x["dday"])
+    w_later = sorted([x for x in waits if not x["done"] and x["dday"] > 7], key=lambda x: x["dday"])
+    w_done = sorted([x for x in waits if x["done"]], key=lambda x: -x["dday"])
+    waits = {"soon": w_soon, "later": w_later, "done": w_done, "n": len(waits)}
     pay.sort(key=lambda x: x["left"])
     seen.sort(key=lambda x: x["last_seen"], reverse=True)
     old.sort(key=lambda x: x["updated_at"])
-    return T.TemplateResponse(req, "admin/sales.html", {"asks": db.list_asks(), "sang": sang, "pay": pay, "seen": seen, "old": old, "waits": waits, "nav": "sales"})
+    return T.TemplateResponse(req, "admin/sales.html", {"asks": db.list_asks(), "sang": sang, "pay": pay, "seen": seen, "old": old, "waits": waits, "off": off, "nav": "sales"})
 
 
 @app.get("/admin/claims", response_class=HTMLResponse)

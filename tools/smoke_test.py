@@ -824,7 +824,7 @@ _h = _wc.get("/report").text
 assert "보장 시작 안내" in _h and "60일" in _h and "건강보험 50% 감액" in _h and "치아보험" not in _h.split("보장 시작 안내")[1].split("hm-me")[0]
 assert _h.index("보장 시작 안내") < _h.index('class="hm-me"'), "배너와 연락처 사이"
 _s = a.get("/admin/sales").text
-assert "면책·감액 기간" in _s and "면책고객" in _s and "D-60" in _s and "보장이 시작돼요" in _s
+assert "면책·감액" in _s and "면책고객" in _s and "D-60" in _s and "보장이 시작돼요" in _s
 # 기간 고치기: 면책 0 → 감액만
 _f2 = [x if x[0] != "pl_mj" else ("pl_mj", "0") for x in _f]
 a.post(f"/admin/customer/{_wid}", content=urlencode(_f2), headers={"content-type": "application/x-www-form-urlencoded"})
@@ -851,4 +851,22 @@ _gmday = _rp._add_months(_d0, 12)
 assert _wa.check(_gmday) == 1 and any("100% 보장 · 면책고객님" in t for w, t, b in _sentp) and any("100%예요" in b for w, t, b in _sentp)
 _pu.send = _orig_send
 assert "보장이 시작되는 날 알려 드릴까요?" in _wc.get("/report").text
+# 최근 한 달 안에 끝난 것도 영업 알림에 (30일 넘으면 빠짐)
+from app import main as _mm
+_ev = _mm._wait_events({"id": 1, "name": "끝난고객"}, {"policies": [{"insurer": "현대해상", "product": "건강보험", "join_date": (_dtw.date.today() - _dtw.timedelta(days=100)).strftime("%Y.%m.%d")}],
+                        "coverages": _cov}, _dtw.date.today())
+assert any(e["done"] and e["kind"] == "면책" and e["dday"] == -10 and "시작됐어요" in e["msg"] for e in _ev) and any(not e["done"] and e["kind"] == "감액" for e in _ev)
+_ev = _mm._wait_events({"id": 1, "name": "끝난고객"}, {"policies": [{"insurer": "현대해상", "product": "건강보험", "join_date": (_dtw.date.today() - _dtw.timedelta(days=125)).strftime("%Y.%m.%d")}],
+                        "coverages": _cov}, _dtw.date.today())
+assert not any(e["done"] for e in _ev), "30일 지나면 빠짐"
+# 운전자·펫은 자동으로 빠짐, 영업 알림에서 바로 '표시 끄기'
+for _pr in ("let:drive 운전자보험(2506)", "펫퍼민트 Cat&Family보험2604", "펫퍼민트 Puppy&Family보험2604", "참좋은운전자상해보험2510"):
+    assert _rp.wait_info({"insurer": "메리츠화재", "product": _pr, "join_date": _jd}, [], _dtw.date.today()) is None, _pr
+_pid = next(p["id"] for p in _db.get_customer(int(_wid))["policies"] if p["product"] == "건강보험")
+assert "표시 끄기" in a.get("/admin/sales").text
+r = a.post(f"/admin/wait/{_pid}/off", follow_redirects=False); assert r.status_code == 303
+_s = a.get("/admin/sales?off=1").text
+assert "표시를 껐어요" in _s and "면책고객" not in _s.split('id="waits"')[1].split("</section>")[0]
+assert "보장 시작 안내" not in _wc.get("/report").text
+assert TestClient(app).post(f"/admin/wait/{_pid}/off", follow_redirects=False).headers["location"] == "/admin", "관리자만"
 print("WAIT PUSH OK")

@@ -229,6 +229,12 @@ def set_consent(cid, ver):
         c.execute("UPDATE customers SET consent_at=?, consent_ver=? WHERE id=?", (now(), ver, cid))
 
 
+def set_wait_off(pid, off=True):
+    """보험 하나의 면책·감액 표시 끄기/켜기"""
+    with conn() as c:
+        c.execute("UPDATE policies SET wait_off=? WHERE id=?", ("1" if off else "", pid))
+
+
 def set_meet_addr(cid, addr):
     """미팅 장소 주소만 바꾸기 (최근 수정 시각은 그대로)"""
     with conn() as c:

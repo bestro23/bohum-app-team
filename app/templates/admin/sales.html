@@ -28,19 +28,21 @@
     </tbody></table></div>
 </section>
 
+{% macro wrow(x) %}<li class="wr{{ ' done' if x.done }}">
+  <a class="wr-n" href="/admin/customer/{{ x.c.id }}">{{ x.c.name }}</a>
+  <span class="wr-p" title="{{ x.insurer }} {{ x.name }}">{{ x.name }}</span>
+  <span class="wr-e">{% if x.done %}{{ '보장 시작' if x.kind == '면책' else '100% 보장' }} <b>{{ x.md }}</b>{% else %}{{ x.md }} <b>{{ '보장 시작' if x.kind == '면책' else '100% 보장' }}</b>{% endif %}</span>
+  <span class="wr-d {{ 'hot' if not x.done and x.dday <= 7 }}">{% if x.done %}{{ '오늘' if x.dday == 0 else (-x.dday ~ '일 전') }}{% else %}D-{{ x.dday }}{% endif %}</span>
+  <span class="wr-a"><button type="button" class="wr-b" data-msg="{{ x.msg }}" onclick="cpMsg(this)">문자 복사</button>{% if x.pid %}<form method="post" action="/admin/wait/{{ x.pid }}/off" onsubmit="return confirm('{{ x.c.name }}님 {{ x.name }}의 면책·감액 표시를 끌까요?\n고객 화면과 이 목록에서 빠져요. 고객 보장 화면에서 다시 켤 수 있어요.')"><button type="submit" class="wr-x" aria-label="{{ x.c.name }} {{ x.name }} 표시 끄기">표시 끄기</button></form>{% endif %}</span>
+</li>{% endmacro %}
 <section class="panel sales" id="waits">
-  <div class="sh"><h2>면책·감액 기간</h2><span class="muted">면책이 끝나 보장이 시작되거나 감액이 끝나 100%가 되는 고객 · 7일 안에 끝나는 고객은 노란 줄 · 끝나는 날 아침 9시에 폰 알림이 와요 (알림을 켠 고객에게도)</span></div>
-  <div class="scroll"><table class="tbl nw">
-    <thead><tr><th>이름</th><th>보험</th><th>가입일</th><th>지금</th><th>다음 날짜</th><th>남은 날</th><th><span class="sr">안내 문자</span></th><th><span class="sr">바로가기</span></th></tr></thead>
-    <tbody>
-    {% for x in waits %}<tr{% if x.dday <= 7 %} class="soon"{% endif %}>
-      <td style="font-weight:600">{{ x.c.name }}</td><td>{{ x.insurer }} <span class="muted">{{ x.name if x.name != (x.insurer ~ ' 보험') }}</span></td><td class="muted">{{ x.join }}</td>
-      <td><span class="wtag {{ 'mj' if x.stage == '면책' else 'gm' }}">{{ '면책 중' if x.stage == '면책' else (x.gr ~ '% 감액 중') }}</span></td>
-      <td>{% if x.stage == '면책' %}{{ x.next }} 보장 시작{% else %}{{ x.next }} 100% 보장{% endif %}</td>
-      <td><span class="dd {{ 'hot' if x.dday <= 7 }}">D-{{ x.dday }}</span></td>
-      <td><button type="button" class="abtn {{ '' if x.dday <= 7 else 'ghost' }}" style="height:34px;font-size:13px" data-msg="{{ x.msg }}" onclick="cpMsg(this)">안내 문자 복사</button></td>{{ acts(x.c.id) }}
-    </tr>{% else %}<tr><td colspan="8" class="empty">면책·감액 기간인 보험이 없어요. 고객 화면의 가입 보험에 가입일이 있어야 계산돼요.</td></tr>{% endfor %}
-    </tbody></table></div>
+  <div class="sh"><h2>면책·감액</h2><span class="muted">보장이 시작되거나 100%가 되는 날 · 그날 아침 폰 알림이 와요 · 면책·감액이 없는 상품은 '표시 끄기'</span></div>
+  {% if off %}<p class="wr-ok" role="status">표시를 껐어요. 고객 보장 화면의 가입 보험에서 다시 켤 수 있어요.</p>{% endif %}
+  {% if waits.n %}
+  {% if waits.soon %}<h3 class="wg w-hot">7일 안에 끝나요 <small>{{ waits.soon|length }}</small></h3><ul class="wl">{% for x in waits.soon %}{{ wrow(x) }}{% endfor %}</ul>{% endif %}
+  {% if waits.done %}<h3 class="wg w-ok">최근 한 달 안에 끝났어요 <small>{{ waits.done|length }}</small></h3><ul class="wl">{% for x in waits.done %}{{ wrow(x) }}{% endfor %}</ul>{% endif %}
+  {% if waits.later %}<details class="wfold"{% if not waits.soon and not waits.done %} open{% endif %}><summary class="wg">진행 중 <small>{{ waits.later|length }}</small></summary><ul class="wl">{% for x in waits.later %}{{ wrow(x) }}{% endfor %}</ul></details>{% endif %}
+  {% else %}<p class="empty" style="padding:4px 20px 20px">면책·감액 기간인 보험이 없어요. 고객 보장 화면의 가입 보험에 가입일이 있어야 계산돼요.</p>{% endif %}
 </section>
 
 <section class="panel sales">

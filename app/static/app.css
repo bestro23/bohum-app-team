@@ -959,3 +959,34 @@ details.amt[open] summary .chev{transform:rotate(180deg)}
 .hw-list b{min-width:0;white-space:nowrap}
 .hw-list span{word-break:keep-all}
 .hw-push{margin:2px 0 0}
+/* 영업 알림 · 면책·감액 (간단 목록) */
+.wg{margin:0;padding:14px 20px 6px;font-size:14px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:6px;list-style:none}
+.wg small{font-size:12px;font-weight:700;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#E7ECF6;display:inline-flex;align-items:center;justify-content:center}
+.wg.w-hot small{background:var(--yellow)}
+.wg.w-ok small{background:#DDF1E6;color:#1C6B45}
+.wfold>summary{cursor:pointer}
+.wfold>summary::-webkit-details-marker{display:none}
+.wfold>summary::after{content:"펼치기";margin-left:auto;font-size:12px;font-weight:500;color:var(--muted)}
+.wfold[open]>summary::after{content:"접기"}
+.wl{margin:0 0 8px;padding:0;list-style:none}
+.wr{display:grid;grid-template-columns:84px minmax(0,1fr) 150px 70px auto;align-items:center;gap:12px;padding:9px 20px;border-top:1px solid #EEF1F6;font-size:14px}
+.wr-n{font-weight:700;color:var(--ink);text-decoration:none}
+.wr-n:hover{text-decoration:underline}
+.wr-p{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.wr-e{white-space:nowrap;color:var(--muted);font-size:13px}
+.wr-e b{color:var(--ink);font-weight:600}
+.wr-d{justify-self:start;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:#EEF1F6;color:var(--navy);white-space:nowrap}
+.wr-d.hot{background:var(--yellow)}
+.wr.done .wr-d{background:#DDF1E6;color:#1C6B45}
+.wr-b{height:32px;padding:0 12px;border-radius:9px;border:1.5px solid #CBD3E1;background:#fff;color:var(--navy);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.wr-b:hover{border-color:var(--navy)}
+@media (max-width:760px){
+  .wr{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n d" "p p" "e b";gap:4px 10px;padding:12px 16px}
+  .wr-n{grid-area:n}.wr-d{grid-area:d;justify-self:end}.wr-p{grid-area:p}.wr-e{grid-area:e}.wr-a{grid-area:b}
+  .wg{padding:14px 16px 6px}
+}
+.wr-a{display:flex;align-items:center;gap:6px}
+.wr-a form{margin:0}
+.wr-x{height:32px;padding:0 10px;border:none;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.wr-x:hover{background:#EEF1F6;color:var(--ink)}
+.wr-ok{margin:4px 20px 6px;padding:10px 14px;border-radius:10px;background:#DDF1E6;color:#1C6B45;font-size:13.5px}

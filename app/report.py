@@ -178,21 +178,21 @@ def next_sangryeong(birth, today=None):
 
 # ---------- 면책·감액 ----------
 _HEALTH = re.compile(r"건강|암|종합|어린이|자녀|태아|뇌|심장|심혈|ci|3대|간편|유병|통합|보장|질병|케어", re.I)
-_NOT = re.compile(r"실손|실비|의료비|운전자|자동차|화재보험|주택|연금|저축|여행|펫|반려|배상")
+_NOT = re.compile(r"실손|실비|의료비|운전자|자동차|화재보험|주택|연금|저축|여행|펫|반려|배상|강아지|고양이|puppy|cat&", re.I)
 _DENTAL = re.compile(r"치아|덴탈|dental|덴티|임플란트", re.I)
 _MJ_ITEMS = (("암 진단비", "암"), ("뇌혈관 진단비", "뇌"), ("심혈관 진단비", "심장"))
 
 
 def wait_auto(policy, coverages):
-    """상품을 보고 정하는 기본값: 모든 상품 12개월 50% 감액 (실손 제외),
+    """상품을 보고 정하는 기본값: 모든 상품 12개월 50% 감액 (실손·운전자·펫·자동차·여행·화재·연금·저축 제외),
     건강보험(암·뇌·심장 진단비가 있는 보험)은 여기에 그 진단비 면책 90일. 관리자가 보험마다 고치거나 표시를 끌 수 있음."""
     prod = policy.get("product") or ""
     if policy.get("is_silson") or re.search(r"실손|실비", prod):
         return {"kind": "none", "mj": 0, "gm": 0, "gr": 50, "what": ""}
     if _DENTAL.search(prod):
         return {"kind": "dental", "mj": 0, "gm": 12, "gr": 50, "what": "치아 치료"}
-    if _NOT.search(prod):
-        return {"kind": "other", "mj": 0, "gm": 12, "gr": 50, "what": ""}
+    if _NOT.search(prod):    # 운전자·자동차·펫·여행·화재·연금·저축 등은 면책·감액 없음
+        return {"kind": "none", "mj": 0, "gm": 0, "gr": 50, "what": ""}
     ins = policy.get("insurer")
     has = [short for item, short in _MJ_ITEMS
            if any(c["item"] == item and (to_num(c.get("amount")) or 0) > 0 and
