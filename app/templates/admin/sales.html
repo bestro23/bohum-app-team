@@ -35,6 +35,27 @@
   <span class="wr-d {{ 'hot' if not x.done and x.dday <= 7 }}">{% if x.done %}{{ '오늘' if x.dday == 0 else (-x.dday ~ '일 전') }}{% else %}D-{{ x.dday }}{% endif %}</span>
   <span class="wr-a"><button type="button" class="wr-b" data-msg="{{ x.msg }}" onclick="cpMsg(this)">문자 복사</button>{% if x.pid %}<form method="post" action="/admin/wait/{{ x.pid }}/off" onsubmit="return confirm('{{ x.c.name }}님 {{ x.name }}의 면책·감액 표시를 끌까요?\n고객 화면과 이 목록에서 빠져요. 고객 보장 화면에서 다시 켤 수 있어요.')"><button type="submit" class="wr-x" aria-label="{{ x.c.name }} {{ x.name }} 표시 끄기">표시 끄기</button></form>{% endif %}</span>
 </li>{% endmacro %}
+<section class="panel sales" id="silson">
+  <div class="sh"><h2>실손 재가입</h2><span class="muted">2013년 4월 이후 가입한 실손은 재가입 주기가 있어요 (2세대 후기·3세대 15년, 4·5세대 5년) · 그날 아침 폰 알림</span></div>
+  {% if rj %}<p class="wr-ok" role="status">실손 가입일을 재가입한 날로 바꿨어요. 청구 계산도 새 세대 기준이에요.</p>{% endif %}
+  {% if sil.n %}
+  {% if sil.done %}<h3 class="wg w-hot">재가입일이 지났어요 <small>{{ sil.done|length }}</small></h3><ul class="wl">{% for x in sil.done %}<li class="wr sil">
+    <a class="wr-n" href="/admin/customer/{{ x.c.id }}">{{ x.c.name }}</a>
+    <span class="wr-p">{{ x.insurer or '실손' }} · {{ x.gen }} · {{ x.years }}년 주기</span>
+    <span class="wr-e">재가입 <b>{{ x.md }}</b></span>
+    <span class="wr-d hot">{{ -x.dday }}일 지남</span>
+    <span class="wr-a"><button type="button" class="wr-b" data-msg="{{ x.msg }}" onclick="cpMsg(this)">문자 복사</button><form method="post" action="/admin/silson/{{ x.c.id }}/rejoin" onsubmit="return confirm('{{ x.c.name }}님 실손 가입일을 {{ x.iso }}(재가입한 날)로 바꿀까요?\n청구 예상금액도 새 세대 기준으로 계산돼요.')"><input type="hidden" name="date" value="{{ x.iso }}"><button type="submit" class="wr-b">재가입 반영</button></form></span>
+  </li>{% endfor %}</ul>{% endif %}
+  {% if sil.soon %}<h3 class="wg">90일 안에 재가입 <small>{{ sil.soon|length }}</small></h3><ul class="wl">{% for x in sil.soon %}<li class="wr sil">
+    <a class="wr-n" href="/admin/customer/{{ x.c.id }}">{{ x.c.name }}</a>
+    <span class="wr-p">{{ x.insurer or '실손' }} · {{ x.gen }} · {{ x.years }}년 주기</span>
+    <span class="wr-e">재가입 <b>{{ x.md }}</b></span>
+    <span class="wr-d {{ 'hot' if x.dday <= 30 }}">D-{{ x.dday }}</span>
+    <span class="wr-a"><button type="button" class="wr-b" data-msg="{{ x.msg }}" onclick="cpMsg(this)">문자 복사</button></span>
+  </li>{% endfor %}</ul>{% endif %}
+  {% else %}<p class="empty" style="padding:4px 20px 20px">90일 안에 재가입할 고객이 없어요. 고객 보장 화면에 실손 가입일이 있어야 계산돼요.</p>{% endif %}
+</section>
+
 <section class="panel sales" id="waits">
   <div class="sh"><h2>면책·감액</h2><span class="muted">보장이 시작되거나 100%가 되는 날 · 그날 아침 폰 알림이 와요 · 면책·감액이 없는 상품은 '표시 끄기'</span></div>
   {% if off %}<p class="wr-ok" role="status">표시를 껐어요. 고객 보장 화면의 가입 보험에서 다시 켤 수 있어요.</p>{% endif %}

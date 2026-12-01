@@ -270,3 +270,23 @@ def wait_info(policy, coverages, today=None):
             "mj": mj, "gm": gm, "gr": gr, "what": what, "name": name, "insurer": policy.get("insurer", ""),
             "join": fmt(d), "mj_end": fmt(mj_end), "mj_last": prev(mj_end), "gm_end": fmt(gm_end), "gm_last": prev(gm_end),
             "now_pct": pct(today), "mj_pct": pct(mj_end) if mj_end else 0, "kind": auto["kind"]}
+
+
+# ---------- 실손 재가입 ----------
+def silson_rejoin(silson_date, today=None):
+    """실손 가입일 → 재가입 주기와 다음·지난 재가입일.
+    1세대·2013년 3월 이전 2세대: 재가입 없음(None). 2013.4~2021.6(2세대 후기·3세대): 15년. 2021.7~(4·5세대): 5년."""
+    import datetime as _dt
+    today = today or _dt.date.today()
+    d = _join({"join_date": silson_date})
+    if not d:
+        return None
+    if d < _dt.date(2013, 4, 1):
+        return None
+    years = 15 if d < _dt.date(2021, 7, 1) else 5
+    k = 1
+    while _add_months(d, 12 * years * k) <= today:
+        k += 1
+    nxt = _add_months(d, 12 * years * k)
+    last = _add_months(d, 12 * years * (k - 1)) if k > 1 else None
+    return {"years": years, "next": nxt, "last": last, "join": d}

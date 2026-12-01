@@ -870,3 +870,35 @@ assert "표시를 껐어요" in _s and "면책고객" not in _s.split('id="waits
 assert "보장 시작 안내" not in _wc.get("/report").text
 assert TestClient(app).post(f"/admin/wait/{_pid}/off", follow_redirects=False).headers["location"] == "/admin", "관리자만"
 print("WAIT PUSH OK")
+
+# ---- 실손 재가입
+_T = _dtw.date(2026, 12, 1)
+assert _rp.silson_rejoin("2012.05.01", _T) is None, "2013.3 이전 재가입 없음"
+_r = _rp.silson_rejoin("2021.12.20", _T); assert _r["years"] == 5 and _r["next"] == _dtw.date(2026, 12, 20) and _r["last"] is None
+_r = _rp.silson_rejoin("2021.09.01", _T); assert _r["last"] == _dtw.date(2026, 9, 1) and _r["next"] == _dtw.date(2031, 9, 1)
+_r = _rp.silson_rejoin("2018.03.10", _T); assert _r["years"] == 15 and _r["next"] == _dtw.date(2033, 3, 10)
+_r = _rp.silson_rejoin("2013.04.01", _T); assert _r["next"] == _dtw.date(2028, 4, 1)
+_today = _dtw.date.today()
+_soon = (_today - _dtw.timedelta(days=5 * 365 + 1) + _dtw.timedelta(days=40)).strftime("%Y.%m.%d")
+_past = (_today.replace(year=_today.year - 5) - _dtw.timedelta(days=20)).strftime("%Y.%m.%d")
+for _nm, _sd in (("재가입곧", _soon), ("재가입지남", _past)):
+    _f = [("name", _nm), ("birth", "19850505"), ("gen", "자동"), ("silson_date", _sd), ("pl_wform", "1"),
+          ("pl_ins", "DB손해보험"), ("pl_product", "실손의료비"), ("pl_date", _sd), ("pl_silson", "0")]
+    a.post("/admin/customer/new", content=urlencode(_f), headers={"content-type": "application/x-www-form-urlencoded"})
+_s = a.get("/admin/sales").text.split('id="silson"')[1].split("</section>")[0]
+assert "재가입곧" in _s and "90일 안에 재가입" in _s and "재가입지남" in _s and "재가입일이 지났어요" in _s and "4세대" in _s and "5년 주기" in _s, _s[:600]
+_cid = next(c["id"] for c in _db.list_customers() if c["name"] == "재가입지남")
+_rd = _db.get_customer(_cid)
+_last = _rp.silson_rejoin(_rd["silson_date"])["last"].strftime("%Y.%m.%d")
+r = a.post(f"/admin/silson/{_cid}/rejoin", data={"date": _last}, follow_redirects=False); assert r.status_code == 303
+_rd = _db.get_customer(_cid); assert _rd["silson_date"] == _last and _rd["gen"] == "5세대"
+_s = a.get("/admin/sales?rj=1").text
+assert "재가입한 날로 바꿨어요" in _s and "재가입지남" not in _s.split('id="silson"')[1].split("</section>")[0]
+assert TestClient(app).post(f"/admin/silson/{_cid}/rejoin", data={"date": _last}, follow_redirects=False).headers["location"] == "/admin"
+# 재가입일 아침 관리자 알림
+_sentp = []; _pu.send = lambda who, title, body="", url="/", tag=None, wait=False: _sentp.append((who, title, body)) or 1
+_nx = _rp.silson_rejoin(_soon)["next"]
+_wa.check(_nx); assert any(w == "admin" and "실손 재가입일 · 재가입곧님" in t for w, t, b in _sentp)
+assert not any(w.startswith("c") and "재가입" in t for w, t, b in _sentp), "고객에게는 안 보냄"
+_pu.send = _orig_send
+print("SILSON REJOIN OK")

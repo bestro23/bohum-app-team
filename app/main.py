@@ -931,6 +931,44 @@ def _wait_msg(cu, x):
     return f"{who}\n{when}부터 {x['name']} 보장이 100%로 {'올라갔어요' if x['done'] else '올라가요'}.\n궁금한 점은 언제든 연락 주세요."
 
 
+def _silson_events(cu, full, today):
+    """영업 알림용 실손 재가입: 90일 안에 돌아옴 / 지났는데 실손 가입일이 그대로(최근 6개월)"""
+    r = report.silson_rejoin(full.get("silson_date"), today)
+    if not r:
+        return []
+    ins = next((p["insurer"] for p in full["policies"] if p.get("is_silson")), "")
+    base = {"c": cu, "insurer": ins, "gen": full.get("gen") or db.gen_from_date(full.get("silson_date")), "years": r["years"]}
+    who = f"{cu['name']}님, 담당 {ADVISOR['name']} {ADVISOR['title']}입니다."
+    ins_t = f"{ins} 실손보험" if ins else "실손보험"
+    out = []
+    if (r["next"] - today).days <= 90:
+        d = r["next"]
+        out.append(dict(base, date=d, dday=(d - today).days, done=False,
+                        msg=f"{who}\n가입하신 {ins_t}이 {d.month}월 {d.day}일에 재가입 시기가 돌아와요.\n"
+                            f"재가입하면 그때 판매 중인 실손으로 바뀌어 보장 내용과 보험료가 달라져요. 미리 한번 같이 살펴봐요."))
+    if r["last"] and (today - r["last"]).days <= 183:
+        d = r["last"]
+        out.append(dict(base, date=d, dday=(d - today).days, done=True,
+                        msg=f"{who}\n{d.month}월 {d.day}일에 {ins_t} 재가입 시기가 지났어요.\n"
+                            f"새 실손으로 바뀌면서 달라진 보장 내용을 한번 같이 확인해 봐요."))
+    for x in out:
+        x["md"] = f"{x['date'].year}년 {x['date'].month}월 {x['date'].day}일"
+        x["iso"] = x["date"].strftime("%Y.%m.%d")
+    return out
+
+
+@app.post("/admin/silson/{cid}/rejoin")
+async def admin_silson_rejoin(req: Request, cid: int):
+    """재가입일이 지난 고객: 실손 가입일을 재가입한 날로 바꿔 새 세대 기준으로 계산"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    d = (f.get("date") or "").strip()
+    if db.get_customer(cid) and db.gen_from_date(d):
+        db.set_silson(cid, d)
+    return RedirectResponse("/admin/sales?rj=1#silson", 303)
+
+
 @app.post("/admin/wait/{pid}/off")
 def admin_wait_off(req: Request, pid: int):
     """영업 알림에서 바로 '면책·감액 표시 끄기' (고객 보장 화면에서 다시 켤 수 있음)"""
@@ -941,12 +979,12 @@ def admin_wait_off(req: Request, pid: int):
 
 
 @app.get("/admin/sales", response_class=HTMLResponse)
-def admin_sales(req: Request, off: int = 0):
+def admin_sales(req: Request, off: int = 0, rj: int = 0):
     if not _admin(req):
         return RedirectResponse("/admin", 303)
     import datetime as _dt
     today = _dt.date.today()
-    sang, pay, seen, old, waits = [], [], [], [], []
+    sang, pay, seen, old, waits, sil = [], [], [], [], [], []
     year_ago = (today - _dt.timedelta(days=365)).strftime("%Y-%m-%d")
     week_ago = (today - _dt.timedelta(days=7)).strftime("%Y-%m-%d")
     for cu in db.list_customers():
@@ -955,6 +993,7 @@ def admin_sales(req: Request, off: int = 0):
         if ns and (ns[0] - today).days <= 60:
             sang.append(dict(c=cu, date=ns[0], dday=(ns[0] - today).days, now=ns[1], next=ns[2]))
         waits += _wait_events(cu, full, waitalert.today_kst())
+        sil += _silson_events(cu, full, waitalert.today_kst())
         for p in full["policies"]:
             end = report.pay_end(p, cu["birth"])
             if not end:
@@ -972,10 +1011,12 @@ def admin_sales(req: Request, off: int = 0):
     w_later = sorted([x for x in waits if not x["done"] and x["dday"] > 7], key=lambda x: x["dday"])
     w_done = sorted([x for x in waits if x["done"]], key=lambda x: -x["dday"])
     waits = {"soon": w_soon, "later": w_later, "done": w_done, "n": len(waits)}
+    sil = {"soon": sorted([x for x in sil if not x["done"]], key=lambda x: x["dday"]),
+           "done": sorted([x for x in sil if x["done"]], key=lambda x: -x["dday"]), "n": len(sil)}
     pay.sort(key=lambda x: x["left"])
     seen.sort(key=lambda x: x["last_seen"], reverse=True)
     old.sort(key=lambda x: x["updated_at"])
-    return T.TemplateResponse(req, "admin/sales.html", {"asks": db.list_asks(), "sang": sang, "pay": pay, "seen": seen, "old": old, "waits": waits, "off": off, "nav": "sales"})
+    return T.TemplateResponse(req, "admin/sales.html", {"asks": db.list_asks(), "sang": sang, "pay": pay, "seen": seen, "old": old, "waits": waits, "off": off, "sil": sil, "rj": rj, "nav": "sales"})
 
 
 @app.get("/admin/claims", response_class=HTMLResponse)

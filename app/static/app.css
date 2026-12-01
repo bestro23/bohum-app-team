@@ -990,3 +990,5 @@ details.amt[open] summary .chev{transform:rotate(180deg)}
 .wr-x{height:32px;padding:0 10px;border:none;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
 .wr-x:hover{background:#EEF1F6;color:var(--ink)}
 .wr-ok{margin:4px 20px 6px;padding:10px 14px;border-radius:10px;background:#DDF1E6;color:#1C6B45;font-size:13.5px}
+.wr.sil{grid-template-columns:84px minmax(0,1fr) 200px 80px auto}
+@media (max-width:760px){.wr.sil{grid-template-columns:minmax(0,1fr) auto}}

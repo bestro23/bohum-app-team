@@ -52,6 +52,15 @@ def check(day=None):
             push.send(f"c{cu['id']}", "보장 안내", f"{nm} 보장이 오늘부터 100%예요.", "/report", tag="wait")
         sent[e["key"]] = day.isoformat()
         n += 1
+    for cu in db.list_customers():     # 실손 재가입일 → 관리자에게만
+        r = report.silson_rejoin(cu.get("silson_date"), day - datetime.timedelta(days=1))
+        if r and r["next"] == day:
+            key = f"{cu['id']}|silson|{day.isoformat()}"
+            if key not in sent:
+                push.send("admin", f"실손 재가입일 · {cu['name']}님", f"오늘이 실손 재가입일이에요 ({r['years']}년 주기). 고객에게 연락해 보세요.",
+                          "/admin/sales#silson", tag=f"sil{cu['id']}")
+                sent[key] = day.isoformat()
+                n += 1
     db.set_setting("wait_sent", sent)
     return n
 
