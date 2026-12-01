@@ -1,0 +1,54 @@
+{% extends "base_m.html" %}
+{% block title %}치아보험 안내{% endblock %}
+{% macro tooth(kind) %}<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+<defs><clipPath id="tc-{{ kind }}"><path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z"/></clipPath></defs>
+<path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z" fill="#fff"/>
+<g clip-path="url(#tc-{{ kind }})">
+{% if kind == 'inlay' %}<path d="M21 8h22v8c0 4-4 7-11 7s-11-3-11-7z" fill="#2F6FE4"/>
+{% elif kind == 'resin' %}<ellipse cx="32" cy="17" rx="5" ry="3.6" fill="#2F6FE4"/>
+{% else %}<rect x="0" y="0" width="64" height="27" fill="#2F6FE4"/><path d="M8 27h48" stroke="#1F57C2" stroke-width="1.6"/>{% endif %}
+</g>
+<path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z" fill="none" stroke="#8FA6C8" stroke-width="2.2" stroke-linejoin="round"/>
+</svg>{% endmacro %}
+{% block body %}
+<div class="dtp">
+<header class="dt-bar"><a href="/report"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>치아보험 안내</a></header>
+
+<section class="dt-hero">
+  <p>예기치 않은 치과치료비, 부담되기 전에</p>
+  <h1>치료비 걱정 전에<br>1만원으로 미리 준비하세요</h1>
+  <div class="dt-ticket">
+    <div class="l"><s>기존 5만원</s><b>1만원</b></div>
+    <div class="r"><svg width="38" height="38" viewBox="0 0 64 64" aria-hidden="true"><path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg><span>한시 할인 중</span></div>
+  </div>
+</section>
+
+<section class="dt-sec">
+  <h2>치아 치료 범위</h2>
+  <p class="dt-sub">충치나 외부 충격으로 손상된 치아를 치료한 뒤, 치아의 형태와 기능을 회복하는 치료예요.</p>
+  <ul class="dt-list">
+    <li><span class="ic">{{ tooth('inlay') }}</span><div class="tx"><b>인레이 / 온레이</b><em>Inlay / Onlay</em><span>치아 안쪽 파인 부분을 채우는 치료</span></div><div class="amt"><small>보장금액</small><strong>약 30만원</strong></div></li>
+    <li><span class="ic">{{ tooth('resin') }}</span><div class="tx"><b>복합레진</b><span>작은 충치를 직접 채우는 치료</span></div><div class="amt"><small>보장금액</small><strong>약 5만원</strong></div></li>
+    <li><span class="ic">{{ tooth('crown') }}</span><div class="tx"><b>크라운</b><em>Crown</em><span>치아의 표면을 덮어 복원하는 치료</span></div><div class="amt"><small>보장금액</small><strong>약 40만원</strong></div></li>
+  </ul>
+  <div class="dt-age"><span>가입 연령</span><b>15세 ~ 70세</b></div>
+</section>
+
+<section class="dt-sec">
+  <h2>가입 전에 꼭 알아두세요</h2>
+  <dl class="dt-terms">
+    <div><dt>면책기간</dt><dd>90일</dd><p>가입 후 90일 동안은 보장받을 수 없어요.</p></div>
+    <div><dt>감액기간</dt><dd>1년(보존), 2년(보철)</dd><p>이 기간에는 보장금액이 줄어들어요.</p></div>
+    <div><dt>주계약만 가입 시</dt><dd>타사환산 안 됨</dd></div>
+    <div><dt>가입 방법</dt><dd>주계약(보존치료)만 가입 가능</dd></div>
+  </dl>
+  <p class="dt-note">자세한 보장 내용과 조건은 상담 때 약관으로 확인해 드려요.</p>
+</section>
+
+<section class="dt-cta">
+  <h2>할인이 끝나기 전에<br>편하게 물어보세요</h2>
+  <div class="dl-me"><span aria-hidden="true">{{ advisor.name[:1] }}</span><div><b>{{ advisor.name }} {{ advisor.title }}</b><small>{{ advisor.company }}{% if advisor.team %} {{ advisor.team }}{% endif %}</small></div></div>
+  {% if tel %}<a class="dt-call" href="tel:{{ tel }}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>전화로 바로 묻기 {{ advisor.phone }}</a>{% endif %}
+</section>
+</div>
+{% endblock %}

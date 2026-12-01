@@ -1,0 +1,30 @@
+{% extends "base_m.html" %}{% from "icons.html" import back, phone %}
+{% block title %}이럴 때 얼마 나와요{% endblock %}
+{% block body %}
+<div class="top"><a class="back" href="/report" aria-label="홈으로 돌아가기">{{ back() }}</a><h1>이럴 때 얼마 나와요</h1></div>
+<p class="muted" style="margin:-6px 4px 0;font-size:14px;line-height:1.6">{{ c.name }} 님이 가입한 보험 기준이에요. 궁금한 상황을 눌러 보세요.</p>
+<nav class="hscroll" aria-label="분류 바로가기">{% for g in cats %}<a href="#cat{{ loop.index }}">{{ g.name }}</a>{% endfor %}</nav>
+{% for g in cats %}
+<section class="sec" id="cat{{ loop.index }}" style="scroll-margin-top:16px">
+  <h2>{{ g.name }}</h2>
+  <div class="acc-list">
+  {% for s in g['items'] %}
+    <details class="scn fold">
+      <summary>
+        <span class="acc-t">{{ s.title }}</span>
+        <span class="acc-a {{ 'none' if s.none }}">{{ s.total }}</span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+      </summary>
+      {% if s.sub %}<div class="muted" style="padding:0 18px 10px;font-size:13px">{{ s.sub }}</div>{% endif %}
+      {% for r in s.rows %}
+      <div class="r {{ 'miss' if r.missing and not r.extra }}"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;{{ 'color:#5A6478' if r.extra }}">{{ r.name }}</span>{% if r.insurer %}<span class="muted" style="font-size:12px">{{ r.insurer }}</span>{% endif %}</div><span style="font-size:15px;font-weight:600;text-align:right;{{ 'color:#B4500F' if r.missing and not r.extra }}{{ 'color:#8A96B3;font-weight:500' if r.missing and r.extra }}">{{ r.value }}</span></div>
+      {% endfor %}
+      <p class="ft">{{ s.note }}{% if s.missing %} 비어 있는 보장은 담당자와 상의해 보세요.{% endif %}</p>
+    </details>
+  {% endfor %}
+  </div>
+</section>
+{% endfor %}
+<p class="muted" style="margin:4px 4px 0;font-size:13px;line-height:1.6">실제 지급 금액은 약관, 진단명, 수술 종류, 사고 내용에 따라 달라질 수 있어요. 궁금한 상황은 {{ advisor.name }} {{ advisor.title }}에게 물어보세요.</p>
+<a class="btn" href="tel:{{ advisor.phone|replace('-','') }}">{{ phone("#fff") }}{{ advisor.name }} {{ advisor.title }}에게 물어보기</a>
+{% endblock %}

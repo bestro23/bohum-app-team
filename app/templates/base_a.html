@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>{% block title %}관리{% endblock %} · 보장관리 관리자</title>
+<link rel="stylesheet" href="/static/app.css?v={{ v }}"><link rel="icon" href="/static/icon.svg">
+<link rel="manifest" href="/static/admin-manifest.json"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="보험 관리자"><meta name="theme-color" content="#14264B">
+</head>
+<body>
+<div class="adm">
+  <aside class="side">
+    <div class="brand"><b>보장관리 관리자</b><span style="font-size:13px;color:#C9D3E6">{{ advisor.company }}</span></div>
+    <nav aria-label="관리 메뉴">
+      <a href="/admin" class="{{ 'on' if nav=='customers' }}">고객 관리</a>
+      <a href="/admin/claims" class="{{ 'on' if nav=='claims' }}">청구 관리{% set cn = claim_new() %}{% if cn %}<span class="nb">{{ cn }}</span>{% endif %}</a>
+      <a href="/admin/sales" class="{{ 'on' if nav=='sales' }}">영업 알림{% set an = ask_new() %}{% if an %}<span class="nb">{{ an }}</span>{% endif %}</a>
+      <a href="/admin/family" class="{{ 'on' if nav=='family' }}">가족 확인 요청{% set fn = fam_new() %}{% if fn %}<span class="nb">{{ fn }}</span>{% endif %}</a>
+      <a href="/admin/autofill" class="{{ 'on' if nav=='autofill' }}">엑셀로 자동 입력</a>
+      <a href="/admin/settings" class="{{ 'on' if nav=='settings' }}">권장금액 · 보험사 번호</a>
+      <a href="/admin/banner" class="{{ 'on' if nav=='banner' }}">광고 배너</a>
+      <a href="/admin/backup" class="{{ 'on' if nav=='backup' }}">백업</a>
+    </nav>
+    <a href="/logout" target="_blank" rel="noopener" class="custlink">고객 앱 열기<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr">(새 탭)</span></a>
+    <div class="me"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">{{ advisor.name }} {{ advisor.title }}</span><span style="font-size:12px;color:#C9D3E6">{{ advisor.team }}</span></div><a href="/admin/logout">로그아웃</a></div>
+  </aside>
+  <main class="main">{% set nv = new_version() %}{% if nv %}<div class="upd" role="status"><div><b>새 버전 {{ nv.version }}이 나왔어요</b>{% if nv.notes %}<span>{{ nv.notes.split('\n')|join(' · ') }}</span>{% endif %}</div><a class="abtn" href="https://dashboard.render.com" target="_blank" rel="noopener">업데이트하러 가기</a><details><summary>업데이트 방법</summary><ol><li>버튼을 눌러 Render에 로그인해요.</li><li>내 앱(bohum-app)을 누르고 오른쪽 위 <b>Manual Deploy → Deploy latest commit</b>을 눌러요.</li><li>3~5분 뒤 새로고침하면 끝이에요. 고객 정보와 설정은 그대로예요.</li></ol></details></div>{% endif %}{% block body %}{% endblock %}</main>
+</div>
+{# ---------- 폰 화면: 아래 탭 ---------- #}
+{% set more_on = nav in ('autofill','settings','banner','backup') %}
+<nav class="mtab" aria-label="관리 메뉴">
+  <a href="/admin" class="{{ 'on' if nav=='customers' }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.2c1.6.6 2.7 2.2 3 4.8"/></svg><span>고객</span></a>
+  <a href="/admin/claims" class="{{ 'on' if nav=='claims' }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12" r="3.4"/></svg><span>청구</span>{% if cn %}<em>{{ cn }}</em>{% endif %}</a>
+  <a href="/admin/sales" class="{{ 'on' if nav=='sales' }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>영업 알림</span>{% if an %}<em>{{ an }}</em>{% endif %}</a>
+  <a href="/admin/family" class="{{ 'on' if nav=='family' }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M2.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5M14 19c.4-2.4 1.7-3.8 3.5-3.8s3.1 1.4 3.5 3.8"/></svg><span>가족 요청</span>{% if fn %}<em>{{ fn }}</em>{% endif %}</a>
+  <button type="button" id="mmore" class="{{ 'on' if more_on }}" aria-expanded="false" aria-controls="mmenu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>더보기</span></button>
+</nav>
+<div class="mmenu" id="mmenu" hidden>
+  <div class="mmenu-in" role="dialog" aria-modal="true" aria-label="더보기 메뉴">
+    <div class="mmenu-me"><b>{{ advisor.name }} {{ advisor.title }}</b><span>{{ advisor.company }}{% if advisor.team %} · {{ advisor.team }}{% endif %}</span></div>
+    <a href="/admin/autofill">엑셀로 자동 입력</a>
+    <a href="/admin/settings">권장금액 · 보험사 번호</a>
+    <a href="/admin/banner">광고 배너</a>
+    <a href="/admin/backup">백업</a>
+    <a href="/admin/sales#push">폰 알림 켜기</a>
+    <a href="/logout" target="_blank" rel="noopener">고객 앱 열기</a>
+    <a href="/admin/logout" class="out">로그아웃</a>
+    <button type="button" class="abtn ghost" id="mmore-x">닫기</button>
+  </div>
+</div>
+<script>
+(function(){
+  /* 폰에서 표를 카드로: 각 칸에 제목을 붙임 */
+  document.querySelectorAll('table.tbl').forEach(function(t){
+    var hs = [].map.call(t.querySelectorAll('thead th'), function(th){ var sr = th.querySelector('.sr'); return (sr && th.textContent.trim() === sr.textContent.trim()) ? '' : th.textContent.trim(); });
+    t.querySelectorAll('tbody tr').forEach(function(tr){
+      [].forEach.call(tr.children, function(td, i){ if (td.tagName === 'TD' && hs[i] && !td.hasAttribute('data-l')) td.setAttribute('data-l', hs[i]); });
+    });
+  });
+  var m = document.getElementById('mmenu'), b = document.getElementById('mmore');
+  if (b) {
+    b.onclick = function(){ m.hidden = false; b.setAttribute('aria-expanded','true'); m.querySelector('a').focus(); };
+    var close = function(){ m.hidden = true; b.setAttribute('aria-expanded','false'); };
+    document.getElementById('mmore-x').onclick = close;
+    m.addEventListener('click', function(e){ if (e.target === m) close(); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !m.hidden) close(); });
+  }
+})();
+function copyGuide(btn,name){
+  var C={{ advisor.company|tojson }},N={{ (advisor.name ~ ' ' ~ advisor.title)|trim|tojson }},P={{ advisor.phone|tojson }};
+  var t=(C?'['+C+'] ':'')+name+'님 보장분석 리포트\n\n'
+    +'📋 내 보장 한눈에 보기\n'+location.origin+'\n(이름 + 생년월일 8자리로 로그인)\n\n'
+    +'✔ 부족한 보장 확인\n✔ 보험사 바로 전화\n✔ 사진 한 장으로 보험금 청구\n\n'
+    +'담당 '+N+' '+P;
+  var ok=function(){var o=btn.textContent;btn.textContent='복사했어요';setTimeout(function(){btn.textContent=o},1500)};
+  var old=function(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    var done=false;try{done=document.execCommand('copy')}catch(e){}document.body.removeChild(ta);if(done){ok()}else{prompt('아래 문구를 복사하세요 (Ctrl+C)',t)}};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,old)}else{old()}
+}
+</script>
+</body>
+</html>

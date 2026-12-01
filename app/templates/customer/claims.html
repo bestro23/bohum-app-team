@@ -1,0 +1,44 @@
+{% extends "base_m.html" %}{% from "icons.html" import back, phone %}{% from "customer/_faxbox.html" import faxbox %}
+{% block title %}내 청구 내역{% endblock %}
+{% block body %}
+<div class="top"><a class="back" href="/report" aria-label="홈으로 돌아가기">{{ back() }}</a><h1>내 청구 내역</h1></div>
+{% if faxok %}<div class="ok" role="status">팩스번호를 {{ advisor.name }} {{ advisor.title }}에게 보냈어요.</div>{% endif %}
+{% if faxerr %}<div class="err" role="alert">팩스번호를 다시 확인해 주세요. 숫자 8~12자리예요.</div>{% endif %}
+{% if claims %}<section class="card pbox me" data-push-box data-done="알림을 켰어요. 청구 진행 상황이 바뀌면 알려 드려요.">
+  <div class="pb-t"><b>진행 상황 알림 받기</b><span class="muted">보험사 접수, 지급 완료 같은 소식을 폰 알림으로 받아요.</span></div>
+  <button type="button" class="btn ghost" data-push="me" data-on="알림 켜짐 ✓ (누르면 끄기)">알림 받기</button>
+  <p data-push-msg hidden></p>
+</section>
+<script src="/static/push.js?v={{ v }}" defer></script>
+{% endif %}
+{% for k in claims %}
+<section class="clm">
+  <div class="ch">
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+      <b>{{ (k.visit or '보험금 청구')|replace('-','.') }}</b>
+      <small>{{ k.created_at[:10]|replace('-','.') }} 보냄{% if k.insurers %} · {{ k.insurers }}{% endif %}</small>
+    </div>
+    <span class="cs {{ {'접수':'a','보험사 청구':'b','서류 보완':'w','지급 완료':'d','부지급':'x'}[k.status] }}">{{ k.status }}</span>
+  </div>
+  {% if k.status in steps %}{% set cur = steps.index(k.status) %}
+  <ol class="steps" aria-label="진행 단계">
+    {% for s in steps %}<li class="{{ 'on' if loop.index0 <= cur }}"><i aria-hidden="true"></i><span>{{ s }}</span></li>{% endfor %}
+  </ol>{% endif %}
+  <dl>
+    {% if k.estimate is not none %}<dt>예상 금액</dt><dd>약 {{ "{:,}".format(k.estimate) }}원</dd>{% endif %}
+    {% if k.paid is not none %}<dt>받은 금액</dt><dd><b>{{ "{:,}".format(k.paid) }}원</b></dd>{% endif %}
+    {% if k.admin_note %}<dt>담당자 안내</dt><dd>{{ k.admin_note }}</dd>{% endif %}
+  </dl>
+  {% if k.needs %}{{ faxbox(k, k.needs, '/claims') }}{% endif %}
+  {% if k.status == '서류 보완' %}<a class="btn" href="/claim" style="height:48px;font-size:15px">서류 더 보내기</a>{% endif %}
+</section>
+{% else %}
+<div class="card pad" style="text-align:center;display:flex;flex-direction:column;gap:8px;padding:36px 20px">
+  <b style="font-size:16px">아직 청구한 내역이 없어요</b>
+  <span class="muted" style="font-size:14px">앱으로 청구서류를 보내면 여기서 진행 상황을 볼 수 있어요.</span>
+</div>
+<a class="btn" href="/claim">보험금 청구서류 보내기</a>
+{% endfor %}
+<p class="muted" style="margin:0 4px;font-size:13px;line-height:1.6">진행 상황은 {{ advisor.name }} {{ advisor.title }}이 확인하며 바꿔 드려요. 보험사 심사는 보통 3~10일 걸려요.</p>
+<a class="btn ghost" href="tel:{{ advisor.phone|replace('-','') }}">{{ phone() }}{{ advisor.name }} {{ advisor.title }}에게 물어보기</a>
+{% endblock %}

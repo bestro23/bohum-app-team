@@ -1,0 +1,42 @@
+{% extends "base_a.html" %}
+{% block title %}백업{% endblock %}
+{% block body %}
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>백업</h1><p class="muted" style="margin:0;font-size:15px">고객 데이터와 광고 배너(이미지·자료)를 매주 한 번 자동으로 {{ advisor.name }} {{ advisor.title }} 메일로 보내 둬요. 서버에 문제가 생겨도 메일에 있는 백업 파일로 되돌릴 수 있어요.</p></div></div>
+{% if msg == 'sent' %}<div class="ok" role="status">백업 메일을 보냈어요.</div>
+{% elif msg == 'mailok' %}<div class="ok" role="status">테스트 메일을 보냈어요. {{ mail_to }} 받은편지함(안 보이면 스팸함)을 확인해 주세요.</div>
+{% elif msg.startswith('restored') %}<div class="ok" role="status">백업 파일로 되돌렸어요. 고객 {{ msg[8:] }}명이 복원됐어요.</div>{% endif %}
+{% if err == 'mail' %}<div class="err" role="alert">메일을 보내지 못했어요. Render 환경변수의 GMAIL_ADDRESS, GMAIL_APP_PASSWORD를 확인해 주세요. 그동안은 "백업 파일 받기"로 직접 받아 두세요.</div>
+{% elif err == 'file' %}<div class="err" role="alert">이 앱에서 만든 백업 파일이 아니거나 파일이 손상됐어요. 데이터는 바뀌지 않았어요.</div>
+{% elif err == 'mailset' %}<div class="err" role="alert">메일 설정이 없어요. Render 환경변수에 GMAIL_ADDRESS와 GMAIL_APP_PASSWORD를 넣어 주세요.</div>
+{% elif err == 'mailauth' %}<div class="err" role="alert">Gmail 로그인이 안 돼요. GMAIL_APP_PASSWORD가 16자리 <b>앱 비밀번호</b>인지(일반 비밀번호 아님), GMAIL_ADDRESS가 맞는지 확인해 주세요.</div>
+{% elif err == 'mailfail' %}<div class="err" role="alert">메일을 보내지 못했어요 ({{ why }}). 잠시 뒤 다시 눌러 보고, 계속되면 Render 환경변수를 확인해 주세요.</div>
+{% elif err == 'confirm' %}<div class="err" role="alert">백업 파일을 고르고 확인 칸에 "되돌리기"를 정확히 입력해 주세요.</div>{% endif %}
+
+<section class="panel bk">
+  <h2>자동 백업</h2>
+  <dl>
+    <dt>보내는 곳</dt><dd>{{ 'Gmail로 매주 1번' if mail_on else '메일 설정이 없어 자동 백업이 멈춰 있어요' }}</dd>
+    <dt>마지막 백업</dt><dd>{% if last.at %}{{ last.at }} · {% if last.ok %}<b style="color:#14264B">보냄</b> · {{ last.msg }}{% else %}<b style="color:#B4500F">{{ last.msg }}</b>{% endif %}{% else %}<span class="muted">아직 없어요. 배포하고 몇 분 뒤 첫 백업 메일이 가요.</span>{% endif %}</dd>
+  </dl>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <form method="post" action="/admin/backup/email"><button class="abtn">지금 메일로 백업 보내기</button></form>
+    <a class="abtn ghost" href="/admin/backup/download">백업 파일 받기</a>
+  </div>
+</section>
+<section class="panel bk">
+  <h2>메일 발송 확인</h2>
+  <p class="muted" style="margin:0;font-size:14px;line-height:1.6">고객 청구·상담 요청·백업 메일은 <b>{{ mail_to }}</b>로 와요. 버튼을 누르면 테스트 메일을 한 통 보내요.</p>
+  <form method="post" action="/admin/mailtest"><button class="abtn ghost">테스트 메일 보내기</button></form>
+  <p class="muted note">백업 파일은 암호화돼 있어서 이 앱에서만 열 수 있어요. Render의 ENCRYPTION_KEY가 바뀌면 열 수 없으니 그 값은 절대 바꾸지 마세요.</p>
+</section>
+
+<section class="panel bk">
+  <h2>백업 파일로 되돌리기</h2>
+  <p class="muted" style="margin:0;font-size:14px;line-height:1.6">지금 데이터가 백업 파일 시점으로 <b>통째로</b> 바뀌어요. 그 뒤에 등록하거나 고친 내용은 사라지니, 데이터가 망가졌을 때만 쓰세요. 지금 데이터는 서버에 한 벌 남겨 둡니다.</p>
+  <form method="post" action="/admin/backup/restore" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <div class="af"><label for="bf">백업 파일 (.bak)</label><input id="bf" type="file" name="file" accept=".bak" required></div>
+    <div class="af"><label for="cf">확인을 위해 "되돌리기" 입력</label><input id="cf" name="confirm" autocomplete="off" placeholder="되돌리기" required style="width:180px"></div>
+    <button class="abtn danger" type="submit">되돌리기</button>
+  </form>
+</section>
+{% endblock %}

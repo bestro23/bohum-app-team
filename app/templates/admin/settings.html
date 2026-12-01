@@ -1,0 +1,42 @@
+{% extends "base_a.html" %}
+{% block title %}설정{% endblock %}
+{% block body %}
+<form method="post" action="/admin/settings" style="display:flex;flex-direction:column;gap:22px">
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>권장금액 · 보험사 번호</h1><p class="muted" style="margin:0;font-size:15px">모든 고객의 보장분석 리포트 판정에 쓰이는 기본 권장금액이에요.</p></div>
+<div class="btns"><label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" name="apply_all" value="1" checked style="width:18px;height:18px;accent-color:#14264B"> 기존 고객에게도 바로 적용</label><button class="abtn" type="submit">저장</button></div></div>
+{% if saved and saved != 2 %}<div class="ok" role="status">저장했어요.{% if applied > 0 %} 기존 고객 보장 {{ applied }}줄에 반영했어요.{% elif applied == 0 %} 기존 고객에게 바뀐 줄은 없어요.{% endif %}</div>{% endif %}
+<div class="cols">
+  <section class="wide panel"><div class="scroll"><table class="tbl" style="min-width:520px" id="tpl">
+    <thead><tr><th style="padding-left:16px">묶음</th><th>항목</th><th>권장금액 (만원 또는 '가입')</th></tr></thead>
+    <tbody>{% for t in tpl %}<tr><td style="padding-left:16px"><input class="ain" name="t_grp" value="{{ t.grp }}" aria-label="묶음"></td><td><input class="ain" name="t_item" value="{{ t.item }}" aria-label="항목"></td><td><input class="ain" name="t_rec" value="{{ t.recommended }}" aria-label="{{ t.item }} 권장금액" style="width:120px;text-align:right"></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <button type="button" class="abtn ghost" style="margin:12px 16px 16px;height:40px" onclick="var r=document.querySelector('#tpl tbody tr').cloneNode(true);r.querySelectorAll('input').forEach(function(i){i.value=''});document.querySelector('#tpl tbody').appendChild(r)">항목 추가</button></section>
+  <section class="narrow"><div class="box"><h2>보험사 고객센터 번호</h2><small class="muted" style="font-size:12px">고객 리포트의 전화 버튼에 쓰여요. 처음 쓰기 전에 한 번 확인해 주세요.</small>
+    <div style="display:flex;flex-direction:column;gap:6px">{% for n in insurers %}<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center"><label for="ph{{ loop.index }}" style="font-size:14px">{{ n }}</label><input id="ph{{ loop.index }}" class="ain" name="ph_{{ n }}" value="{{ phones.get(n,'') }}"></div>{% endfor %}</div>
+  </div></section>
+</div>
+<section class="panel" id="claimlines"><div style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#14264B">보험금 접수 연락처</h2>
+  <small class="muted" style="font-size:13px">청구 관리 화면과 청구 메일의 "접수 전화" 버튼에 쓰여요. 팩스를 비워 두면 "전화로 팩스번호 받기"로 표시돼요. 인터넷 자료로 채워 둔 값이라 처음 쓸 때 한 번 확인해 주세요.</small></div>
+  <div class="scroll"><table class="tbl nw" style="min-width:760px">
+    <thead><tr><th style="padding-left:20px">보험사</th><th>청구 전화</th><th>고정 팩스</th><th>안내 (메모)</th></tr></thead>
+    <tbody>{% for n in insurers %}{% set l = lines.get(n, {}) %}<tr>
+      <td style="padding-left:20px;font-size:14px">{{ n }}</td>
+      <td><input class="ain" name="cl_tel_{{ n }}" value="{{ l.tel or '' }}" placeholder="{{ phones.get(n,'') }}" style="width:130px" aria-label="{{ n }} 청구 전화"></td>
+      <td><input class="ain" name="cl_fax_{{ n }}" value="{{ l.fax or '' }}" placeholder="{{ '전화로 발급' if n in lines else '' }}" style="width:150px" aria-label="{{ n }} 고정 팩스"></td>
+      <td><input class="ain" name="cl_how_{{ n }}" value="{{ l.how or '' }}" style="width:300px" aria-label="{{ n }} 안내"></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+</form>
+<section class="panel smsg" id="msgs">
+  <div class="smsg-h"><h2>청구 상태 안내 문자</h2>
+  <p class="muted">청구 관리에서 <b>안내 문자 복사</b>를 누르면 그 청구의 상태에 맞는 문구가 복사돼요. 아래 말을 넣으면 그 고객 내용으로 바뀌어요.</p>
+  <div class="smsg-k">{% for k in ['{이름}','{보험사}','{진료}','{받은금액}','{안내}','{담당자}','{전화}'] %}<code>{{ k }}</code>{% endfor %}</div>
+  <p class="muted" style="font-size:12.5px">{안내}는 청구 관리의 "고객에게 보일 안내" 칸에 쓴 내용이에요. 비어 있으면 그 줄은 빠져요.</p></div>
+  {% if saved == 2 %}<div class="ok" role="status" style="margin:0 20px">안내 문자를 저장했어요.</div>{% endif %}
+  <form method="post" action="/admin/settings/msgs" class="smsg-f">
+    {% for k, v in msgs.items() %}<div class="af"><label for="m{{ loop.index }}">{{ k }}</label><textarea id="m{{ loop.index }}" name="m_{{ k }}" rows="4">{{ v }}</textarea></div>{% endfor %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="abtn" type="submit">안내 문자 저장</button><button class="abtn ghost" type="submit" name="reset" value="1" onclick="return confirm('처음 문구로 되돌릴까요?')">처음 문구로 되돌리기</button></div>
+  </form>
+</section>
+{% endblock %}

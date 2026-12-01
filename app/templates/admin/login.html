@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>관리자 로그인</title><link rel="stylesheet" href="/static/app.css?v={{ v }}"></head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px">
+<form method="post" action="/admin/login" style="width:100%;max-width:380px;background:#fff;border-radius:18px;padding:32px;display:flex;flex-direction:column;gap:16px">
+  <h1 class="serif" style="font-size:24px;color:#14264B">보장관리 관리자</h1>
+  <p class="muted" style="margin:0;font-size:14px">{{ advisor.name }} {{ advisor.title }} 전용 화면이에요.</p>
+  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+  <div class="af"><label for="pw">비밀번호</label><input id="pw" type="password" name="password" autocomplete="current-password" required autofocus style="height:48px"></div>
+  <button class="abtn" type="submit" style="height:48px;justify-content:center">로그인</button>
+</form>
+</body></html>

@@ -1,0 +1,166 @@
+{% extends "base_m.html" %}
+{% block title %}건강검진 안내{% endblock %}
+{% set ck %}<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>{% endset %}
+{% block body %}
+<div class="hcp">
+<header class="dt-bar"><a href="/report"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>건강검진 안내</a></header>
+
+<section class="hc-hero">
+  <p>종합건강검진 우대 혜택</p>
+  <h1>편한 센터를<br>골라보세요</h1>
+  <div class="hc-pick2">
+    <a href="#gangseo"><small>선택지 1</small><b>강서센터</b><strong>35만원</strong><span>마곡 · 발산역</span></a>
+    <a href="#gwangmyeong"><small>선택지 2</small><b>광명센터</b><strong>25만원</strong><span>실비 처리 가능</span></a>
+  </div>
+  <p class="hc-note">두 곳 모두 위·대장 내시경이 들어 있어요.</p>
+</section>
+
+<section class="hc-sec" id="gangseo">
+  <span class="hc-tag">선택지 1</span>
+  <h2>강서센터</h2>
+  <p class="hc-sub">서울센트럴메디케어의원 건강검진센터</p>
+  <div class="hc-price">
+    <div><small>병원 수가</small><s>남 1,370,460원</s><s>여 1,482,460원</s></div>
+    <div class="r"><small>우대 가격</small><strong>35만원</strong></div>
+  </div>
+
+  <h3 class="hc-h3">선택 검사 <span>버튼을 눌러 골라 주세요</span></h3>
+  {% for grp, n, opts in picks %}
+  <div class="hc-grp" data-grp="{{ grp }}" data-n="{{ n }}">
+    <div class="hc-gh"><b>{{ grp }}</b><em><span class="hc-cnt">0</span> / {{ n }}가지 선택</em></div>
+    <div class="hc-chips" role="group" aria-label="{{ grp }} {{ n }}가지 선택">{% for o in opts %}<button type="button" aria-pressed="false" data-v="{{ o }}">{{ o }}</button>{% endfor %}</div>
+  </div>
+  {% endfor %}
+  <div class="hc-grp">
+    <div class="hc-gh"><b>내시경 · 초음파</b><em class="all">모두 포함</em></div>
+    <div class="hc-chips fix"><span>위 내시경 (수면)</span><span>대장 내시경 (수면)</span><span>상복부 초음파</span></div>
+    <p class="hc-small">내시경 중 용종 제거·조직검사 비용은 따로 들어요.</p>
+  </div>
+  <div class="hc-grp">
+    <div class="hc-gh"><b>기본 검진</b></div>
+    <div class="hc-chips fix">{% for x in ["진찰·신장·체중","청력·시력","체성분","혈압·심전도","흉부 X-선","골밀도","류마티스","혈액검사 (CBC 12종 · 백혈구 5종)","간·신장 기능","전해질","당뇨 (공복혈당·HbA1c)","갑상선","고지혈·심혈관","빈혈·간염·염증","종양표지자 5종 (CEA·AFP·CA19-9·PSA·CA125)","소변검사"] %}<span>{{ x }}</span>{% endfor %}</div>
+  </div>
+  <dl class="hc-info">
+    <div><dt>검진 대상</dt><dd>중겸 임직원 및 가족<small>미리 신청이 필요해요</small></dd></div>
+    <div><dt>검진 시간</dt><dd>평일 08:00 ~ 17:30 (접수 마감)<br>토요일 08:00 ~ 13:00<small>일요일·공휴일 휴진</small></dd></div>
+    <div><dt>장소</dt><dd>서울 강서구 마곡중앙8로5길 11<br>마곡파인스퀘어 III 3층<small>5호선 발산역 1·9번 출구 500m</small></dd></div>
+  </dl>
+  <button type="button" class="hc-btn" data-apply="강서센터">강서센터로 신청하기</button>
+</section>
+
+<section class="hc-sec" id="gwangmyeong">
+  <span class="hc-tag">선택지 2</span>
+  <h2>광명센터</h2>
+  <div class="hc-price">
+    <div><small>검진 비용</small><span class="hc-red">실비 처리 가능</span></div>
+    <div class="r"><strong>25만원</strong></div>
+  </div>
+  <h3 class="hc-h3">검진 항목</h3>
+  <ul class="hc-tiles">{% for x in ["위 내시경","대장 내시경","복부 초음파","기본 검진"] %}<li>{{ ck }}{{ x }}</li>{% endfor %}</ul>
+  <p class="hc-small">센터 위치와 예약 방법은 연락 주시면 안내해 드려요.</p>
+  <button type="button" class="hc-btn" data-apply="광명센터">광명센터로 신청하기</button>
+</section>
+
+<section class="dt-cta hc-cta">
+  <h2>원하는 센터만 알려주세요<br>예약까지 도와드려요</h2>
+  <div class="dl-me"><span aria-hidden="true">{{ advisor.name[:1] }}</span><div><b>{{ advisor.name }} {{ advisor.title }}</b><small>{{ advisor.company }}{% if advisor.team %} {{ advisor.team }}{% endif %}</small></div></div>
+  {% if sent %}<p class="dl-ok" role="status">신청을 보냈어요. {{ advisor.name }} {{ advisor.title }}이 확인하고 연락드릴게요.</p>{% endif %}
+  {% if err %}<p class="dl-err" role="alert">{{ err }}</p>{% endif %}
+  <button type="button" class="hc-btn mint" data-apply="">검진 신청하기</button>
+  {% if tel %}<a class="dl-btn line" href="tel:{{ tel }}">전화로 바로 묻기 {{ advisor.phone }}</a>{% endif %}
+</section>
+
+<div class="sheet" id="ask" hidden role="dialog" aria-modal="true" aria-labelledby="ask-t">
+  <form class="sheet-in dl-form hc-form" method="post" action="/ask" id="askf">
+    <input type="hidden" name="kind" value="checkup">
+    <div id="ask-form">
+      <h2 id="ask-t">건강검진 신청하기</h2>
+      <p class="dl-sub">보내 주시면 확인하고 예약까지 도와드릴게요.</p>
+      <fieldset><legend>센터</legend><div class="dl-opts">{% for x in centers %}<label><input type="radio" name="center" value="{{ x }}"><span>{{ x }}</span></label>{% endfor %}</div></fieldset>
+      <div class="hc-sum" id="sum" hidden></div>
+      <div class="dl-f"><label for="askdate">희망 날짜 <span>(선택)</span></label><input id="askdate" name="date" type="date"></div>
+      <fieldset><legend>연락받기 편한 시간</legend><div class="dl-opts">{% for a in whens %}<label><input type="radio" name="when" value="{{ a }}" {{ 'checked' if loop.first }}><span>{{ a }}</span></label>{% endfor %}</div></fieldset>
+      <div class="dl-f"><label for="askph">연락받을 번호</label><input id="askph" name="phone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" value="{{ c.phone or '' }}" required></div>
+      <div class="dl-f"><label for="asknote">남기고 싶은 말 <span>(선택)</span></label><input id="asknote" name="note" maxlength="200" placeholder="예) 배우자도 같이 받고 싶어요"></div>
+      <div id="pickin"></div>
+      <p class="dl-err" id="askerr" role="alert" hidden></p>
+      <button class="dl-btn navy" type="submit" id="asksend">신청 보내기</button>
+      <button class="dl-btn plain" type="button" data-close>닫기</button>
+    </div>
+    <div id="ask-done" hidden>
+      <div class="dl-done hc-done">{{ ck }}</div>
+      <h2>신청을 보냈어요</h2>
+      <p class="dl-sub">{{ advisor.name }} {{ advisor.title }}이 확인하고 예약을 도와드릴게요.</p>
+      <button class="dl-btn navy" type="button" data-close>확인</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+(function(){
+  // 선택 검사: 정해진 개수만큼 고르기 (꽉 차면 먼저 고른 걸 빼고 새로 고름)
+  var groups = [].slice.call(document.querySelectorAll('.hc-grp[data-grp]'));
+  groups.forEach(function(g){
+    var n = +g.dataset.n, order = [];
+    g.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click', function(){
+        var on = b.getAttribute('aria-pressed') === 'true';
+        if (on) { order = order.filter(function(x){ return x !== b; }); b.setAttribute('aria-pressed','false'); }
+        else { if (order.length >= n) { order.shift().setAttribute('aria-pressed','false'); } order.push(b); b.setAttribute('aria-pressed','true'); }
+        g.querySelector(".hc-cnt").textContent = order.length;
+        g.classList.toggle('done', order.length === n);
+        g.classList.remove('need');
+      });
+    });
+  });
+  function picked(){ return groups.map(function(g){ return {grp:g.dataset.grp, n:+g.dataset.n, el:g,
+    v:[].slice.call(g.querySelectorAll('button[aria-pressed=true]')).map(function(b){ return b.dataset.v; })}; }); }
+
+  var sh = document.getElementById('ask'), f = document.getElementById('askf'), er = document.getElementById('askerr'), sum = document.getElementById('sum');
+  function center(){ var r = f.querySelector('input[name=center]:checked'); return r ? r.value : ''; }
+  function showSum(){
+    if (center() !== '강서센터') { sum.hidden = true; return; }
+    var p = picked(), miss = p.filter(function(x){ return x.v.length !== x.n; });
+    sum.hidden = false;
+    sum.className = 'hc-sum' + (miss.length ? ' miss' : '');
+    sum.innerHTML = miss.length
+      ? '<b>강서센터 선택 검사를 아직 다 고르지 않았어요</b><span>' + miss.map(function(x){ return x.grp + ' ' + x.n + '가지'; }).join(', ') + '를 골라 주세요.</span><button type="button" class="hc-go">선택 검사 고르러 가기</button>'
+      : '<b>고른 선택 검사</b>' + p.map(function(x){ return '<span>' + x.grp + ': ' + x.v.join(', ') + '</span>'; }).join('');
+    var go = sum.querySelector('.hc-go');
+    if (go) go.onclick = function(){ sh.hidden = true; var m = miss[0].el; m.classList.add('need'); m.scrollIntoView({behavior:'smooth', block:'center'}); };
+  }
+  f.addEventListener('change', function(e){ if (e.target.name === 'center') showSum(); });
+  document.querySelectorAll('[data-apply]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var want = b.dataset.apply;
+      if (want) f.querySelectorAll('input[name=center]').forEach(function(r){ r.checked = r.value === want; });
+      document.getElementById('ask-form').hidden = false; document.getElementById('ask-done').hidden = true; er.hidden = true;
+      showSum(); sh.hidden = false;
+      (f.querySelector('input[name=center]:checked') || f.querySelector('input[name=center]')).focus();
+    });
+  });
+  sh.addEventListener('click', function(e){ if (e.target === sh || e.target.hasAttribute('data-close')) sh.hidden = true; });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') sh.hidden = true; });
+  f.addEventListener('submit', function(e){
+    e.preventDefault(); er.hidden = true;
+    if (!center()) { er.textContent = '센터를 골라 주세요.'; er.hidden = false; return; }
+    var box = document.getElementById('pickin'); box.innerHTML = '';
+    if (center() === '강서센터') {
+      var p = picked();
+      if (p.some(function(x){ return x.v.length !== x.n; })) { showSum(); er.textContent = '강서센터는 선택 검사를 먼저 골라 주세요.'; er.hidden = false; return; }
+      p.forEach(function(x){ x.v.forEach(function(v){ var i = document.createElement('input'); i.type = 'hidden'; i.name = 'pick'; i.value = v; box.appendChild(i); }); });
+    }
+    var btn = document.getElementById('asksend'); btn.disabled = true; btn.textContent = '보내는 중…';
+    fetch('/ask', {method:'POST', body:new FormData(f), headers:{'Accept':'application/json'}, credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j.ok){ document.getElementById('ask-form').hidden = true; document.getElementById('ask-done').hidden = false; }
+        else { er.textContent = j.err || '보내지 못했어요. 다시 눌러 주세요.'; er.hidden = false; }
+      })
+      .catch(function(){ er.textContent = '인터넷 연결을 확인하고 다시 눌러 주세요.'; er.hidden = false; })
+      .then(function(){ btn.disabled = false; btn.textContent = '신청 보내기'; });
+  });
+})();
+</script>
+{% endblock %}

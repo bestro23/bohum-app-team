@@ -1,0 +1,56 @@
+{% extends "base_a.html" %}
+{% block title %}청구 관리{% endblock %}
+{% block body %}
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>청구 관리</h1><p class="muted" style="margin:0;font-size:15px">고객이 앱으로 보낸 청구예요. 상태를 바꾸면 고객 앱 "내 청구 내역"에 바로 보여요. 서류 사진은 저장되지 않아요.</p></div></div>
+<nav class="ftabs" aria-label="상태 거르기">
+  <a href="/admin/claims" class="{{ 'on' if not st }}">전체</a>
+  {% for s in statuses %}<a href="/admin/claims?st={{ s|urlencode }}" class="{{ 'on' if st==s }}">{{ s }}</a>{% endfor %}
+</nav>
+<section class="panel"><div class="scroll">
+<table class="tbl nw ktbl">
+  <thead><tr><th>보낸 날</th><th>고객</th><th>진료</th><th>보험사</th><th>예상 금액</th><th>상태</th><th>받은 금액</th><th>고객에게 보일 안내</th><th><span class="sr">안내 문자 · 저장 상태</span></th></tr></thead>
+  <tbody>
+  {% for k in rows %}
+  <tr data-id="{{ k.id }}">
+    <td class="muted" style="font-size:13px">{{ k.created_at[5:10]|replace('-','.') }}<br>{{ k.created_at[11:16] }}</td>
+    <td><a href="/admin/customer/{{ k.customer_id }}" style="font-weight:600;text-decoration:none">{{ k.name }}</a>{% if k.mail %}<div title="서류가 메일로 오지 않았어요. 고객에게 다시 보내 달라고 해 주세요." style="margin-top:3px;font-size:11px;font-weight:700;color:#fff;background:#B4500F;border-radius:5px;padding:2px 6px;display:inline-block">메일 못 받음</div>{% endif %}</td>
+    <td class="kvis" style="font-size:14px">{{ k.visit or '-' }}</td>
+    <td class="kins">{% for x in k.contacts %}<div class="ct"><b>{{ x.name }}</b>
+      {% if x.tel %}<a class="abtn ghost tel" href="tel:{{ x.tel|replace('-','') }}" title="{{ x.how }}">☎ {{ x.tel }}</a>{% endif %}
+      {% if x.fax %}<span class="fx">팩스 {{ x.fax }}</span>{% elif x.got %}<span class="fx gotfax">고객이 받은 팩스 {{ x.got }}</span>{% elif x.need_call %}<span class="fx needcall" title="고객 앱에서 고객에게 전화해서 받도록 안내했어요">고객 팩스번호 받는 중</span>{% endif %}</div>
+    {% else %}-{% endfor %}</td>
+    <td style="font-size:14px">{{ "{:,}원".format(k.estimate) if k.estimate is not none else '-' }}</td>
+    <td><select name="status" class="cst" aria-label="{{ k.name }} 청구 상태">{% for s in statuses %}<option {{ 'selected' if s==k.status }}>{{ s }}</option>{% endfor %}</select></td>
+    <td><input name="paid" inputmode="numeric" value="{{ '{:,}'.format(k.paid) if k.paid is not none else '' }}" placeholder="0" style="width:88px;height:36px;text-align:right" aria-label="받은 금액"></td>
+    <td><input name="note" value="{{ k.admin_note }}" placeholder="예) 영수증 원본 추가 필요" style="width:150px;height:36px" aria-label="고객에게 보일 안내"></td>
+    <td class="msgc" data-l=""><button type="button" class="abtn ghost sm kmsg" data-name="{{ k.name }}" data-ins="{{ k.insurers or '' }}" data-visit="{{ k.visit or '' }}">안내 문자 복사</button><span class="sv muted" style="font-size:12px"></span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9" style="padding:40px;text-align:center;white-space:normal" class="muted">{{ '이 상태의 청구가 없어요.' if st else '아직 앱으로 들어온 청구가 없어요.' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></section>
+<script>
+var MSGS = {{ msgs|tojson }}, ADV = {{ {"name": (advisor.name ~ ' ' ~ advisor.title)|trim, "phone": advisor.phone}|tojson }};
+function claimMsg(tr){
+  var b = tr.querySelector('.kmsg'), st = tr.querySelector('[name=status]').value, paid = tr.querySelector('[name=paid]').value.trim(), note = tr.querySelector('[name=note]').value.trim();
+  var v = {'이름': b.dataset.name, '보험사': b.dataset.ins || '보험사', '진료': b.dataset.visit.replace(/^\d{4}-\d{2}-\d{2}\s*/, ''), '받은금액': paid ? paid + '원' : '보험금', '안내': note, '담당자': ADV.name, '전화': ADV.phone};
+  return (MSGS[st] || '').split('\n').filter(function(line){ return !(/\{안내\}/.test(line) && !note); })
+    .join('\n').replace(/\{(이름|보험사|진료|받은금액|안내|담당자|전화)\}/g, function(_, k){ return v[k] || ''; }).replace(/\n{3,}/g, '\n\n').trim();
+}
+function copyText(t, btn){
+  var ok = function(){ var o = btn.textContent; btn.textContent = '복사했어요 ✓'; btn.classList.add('done'); setTimeout(function(){ btn.textContent = o; btn.classList.remove('done'); }, 1600); };
+  var old = function(){ var a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly',''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); var d = false; try { d = document.execCommand('copy'); } catch(e) {} a.remove(); d ? ok() : prompt('아래 문구를 복사하세요', t); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, old); else old();
+}
+document.querySelectorAll('.kmsg').forEach(function(b){ b.addEventListener('click', function(){ copyText(claimMsg(b.closest('tr')), b); }); });
+document.querySelectorAll('tr[data-id]').forEach(function(tr){
+  var t;function save(){var b=new URLSearchParams();['status','paid','note'].forEach(function(n){b.set(n,tr.querySelector('[name='+n+']').value)});
+    var sv=tr.querySelector('.sv');sv.textContent='저장 중';
+    fetch('/admin/claims/'+tr.dataset.id,{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){sv.textContent='저장됨';
+      var bd=document.querySelector('a[href="/admin/claims"] .nb');if(bd){if(j.new){bd.textContent=j.new}else{bd.remove()}}}).catch(function(){sv.textContent='실패';});}
+  tr.querySelector('select').addEventListener('change',save);
+  tr.querySelectorAll('input').forEach(function(i){i.addEventListener('input',function(){if(i.name==='paid'){var d=i.value.replace(/[^0-9]/g,'');i.value=d?Number(d).toLocaleString('ko-KR'):'';}clearTimeout(t);t=setTimeout(save,700);});});
+});
+</script>
+{% endblock %}

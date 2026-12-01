@@ -1,0 +1,150 @@
+{% extends "base_m.html" %}
+{% block title %}달러로 목돈 키우기{% endblock %}
+{% block body %}
+<div class="dlp">
+
+<header class="dl-hero">
+  <svg class="dl-rings" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="#E2B866" stroke-width=".7" opacity=".35"><circle cx="160" cy="40" r="30"/><circle cx="160" cy="40" r="52"/><circle cx="160" cy="40" r="76"/><circle cx="160" cy="40" r="102"/></g></svg>
+  <a class="dl-back" href="/report"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>달러로 목돈 키우기</a>
+  <p class="dl-lead">월 <span data-v="m">100만원</span>씩 7년 넣고, 10년 뒤 찾으면</p>
+  <h1 class="dl-h1"><span data-v="paid">8,400만원</span> 넣고<br><span data-v="recv">1억 2,600만원</span> 받기</h1>
+  <div class="dl-stats">
+    <div><span>10년차 원화 환급률</span><b>150%</b></div>
+    <div><span>은행 적금으로 치면</span><b>연 9.0%</b></div>
+  </div>
+</header>
+
+<section class="dl-sec">
+  <h2>내 금액으로 계산해보기</h2>
+  <p class="dl-sub">한 달에 넣을 금액을 골라보세요</p>
+  <div class="dl-chips" role="radiogroup" aria-label="한 달에 넣을 금액">
+    {% for m in [30, 50, 100, 150] %}<button type="button" role="radio" aria-checked="{{ 'true' if m == 100 else 'false' }}" data-m="{{ m }}">{{ m }}만원</button>{% endfor %}
+  </div>
+  <dl class="dl-rows">
+    <div><dt>7년 동안 낸 돈</dt><dd data-v="paid">8,400만원</dd></div>
+    <div class="big"><dt>10년 뒤 받는 돈</dt><dd data-v="recv">1억 2,600만원</dd></div>
+  </dl>
+  <div class="dl-bars">
+    <div class="dl-bar"><div><span>연 4% 적금이었다면 (세후)</span><b data-v="save">1억 260만원</b></div><i><s id="savebar" style="width:81.4%"></s></i></div>
+    <div class="dl-bar navy"><div><span>달러종신 (비과세)</span><b data-v="recv">1억 2,600만원</b></div><i><s style="width:100%"></s></i></div>
+  </div>
+  <div class="dl-more"><span>적금보다 더 받는 돈</span><b data-v="diff">+2,340만원</b></div>
+</section>
+
+<section class="dl-sec gray">
+  <h2>연 9.0%는 이렇게 나왔어요</h2>
+  <p class="dl-sub">월 100만원 기준이에요. 금액이 달라져도 비율은 같아요.</p>
+  <div class="dl-card">
+    <h3>먼저, 150%는 이렇게 만들어져요</h3>
+    <p class="dl-sub sm">월 100만원, 7년 납입(총 8,400만원), 10년차 기준</p>
+    <dl class="dl-calc">
+      <div><dt>달러로 불어난 돈 <b>124.8%</b></dt><dd>1억 483만원</dd></div>
+      <div><dt>+ 환율이 오른 만큼 <b class="g">25.2%p</b></dt><dd class="g">+2,117만원</dd></div>
+      <div class="sum"><dt>= 원화로 받는 돈 <b>150%</b></dt><dd>1억 2,600만원</dd></div>
+    </dl>
+    <div class="dl-chart" role="img" aria-label="낸 돈 8,400만원, 받는 돈 1억 2,600만원 중 달러 124.8% 1억 483만원, 환율 2,117만원">
+      <div class="col"><em>8,400만원</em><div class="bar grey" style="height:120px"><small>100%</small></div><span>낸 돈</span></div>
+      <div class="col"><em>1억 2,600만원</em><div class="bar stack" style="height:180px"><i class="fx" style="height:30px">환율 2,117만</i><i class="usd">달러 124.8%<br>1억 483만</i></div><span>받는 돈</span></div>
+    </div>
+    <div class="dl-fx">10년 전 1,161원 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="#C99A3E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg> <b>약 1,400원</b></div>
+    <p class="dl-gold">환율 덕분에 원금 대비 +25.2%p 더 받아요</p>
+    <p class="dl-note">124.8%는 저축전환 시 10년차 달러 기준 환급률이에요. 환율이 10년 전(2016년 11월 평균 1,161원)보다 약 20% 올라 1,400원 안팎일 때 150%가 돼요.</p>
+  </div>
+  <ol class="dl-steps">
+    <li>받는 돈 1억 2,600만원에서 낸 돈 8,400만원을 빼면 <b>이익은 4,200만원</b>이에요.</li>
+    <li>비과세라서 <b>4,200만원을 세금 없이 그대로</b> 받아요.</li>
+    <li>적금은 이자에 15.4% 세금이 붙어요. 세금을 떼고 4,200만원이 남으려면 <b>이자가 4,965만원</b> 붙어야 해요.</li>
+    <li>매달 100만원씩 7년 넣고 10년 뒤 찾는 단리 적금으로 그만큼 받으려면 <b>연 9.0% 금리</b>가 필요해요.</li>
+  </ol>
+</section>
+
+<section class="dl-sec">
+  <h2>비과세가 되는 조건</h2>
+  <ul class="dl-check">
+    <li>5년 이상 매월 납입</li><li>10년 이상 유지</li><li>월 보험료 150만원 이하</li>
+  </ul>
+  <p class="dl-note">소득세법 기준이에요. 세법이 바뀌면 달라질 수 있어요.</p>
+</section>
+
+<section class="dl-sec gray">
+  <h2>가입 전에 꼭 알아두세요</h2>
+  <ul class="dl-warn">
+    <li>150%는 환율 1,400원 기준이에요. 달러 기준 환급률은 124.8%이고, 찾을 때 환율이 1,400원보다 높으면 원화로 더 받고, 낮으면 덜 받아요.</li>
+    <li>10년이 되기 전에 해지하면 낸 돈보다 적게 받을 수 있어요.</li>
+    <li>사망보장이 있는 보험이라 적금과 상품 구조가 달라요. 적금 비교는 이해를 돕기 위한 계산이에요.</li>
+  </ul>
+</section>
+
+<section class="dl-cta">
+  <h2>내 나이와 목돈에 맞춰<br>다시 계산해 드려요</h2>
+  <p>넣을 수 있는 금액과 원하는 기간을 알려주시면 직접 계산해서 연락드릴게요.</p>
+  <div class="dl-me"><span aria-hidden="true">{{ advisor.name[:1] }}</span><div><b>{{ advisor.name }} {{ advisor.title }}</b><small>{{ advisor.company }}{% if advisor.team %} {{ advisor.team }}{% endif %}</small></div></div>
+  {% if sent %}<p class="dl-ok" role="status">요청을 보냈어요. {{ advisor.name }} {{ advisor.title }}이 계산해서 연락드릴게요.</p>{% endif %}
+  {% if err %}<p class="dl-err" role="alert">{{ err }}</p>{% endif %}
+  <button type="button" class="dl-btn gold" id="askopen">내 상황으로 계산 받기</button>
+  {% if tel %}<a class="dl-btn line" href="tel:{{ tel }}">전화로 바로 묻기 {{ advisor.phone }}</a>{% endif %}
+</section>
+
+<div class="sheet" id="ask" hidden role="dialog" aria-modal="true" aria-labelledby="ask-t">
+  <form class="sheet-in dl-form" method="post" action="/ask" id="askf">
+    <div id="ask-form">
+      <h2 id="ask-t">내 상황으로 계산 받기</h2>
+      <p class="dl-sub">골라서 보내 주시면 맞춰서 계산해 연락드릴게요.</p>
+      <fieldset><legend>한 달에 넣을 금액</legend><div class="dl-opts">{% for a in amounts %}<label><input type="radio" name="amount" value="{{ a }}" {{ 'checked' if a == '100만원' }}><span>{{ a }}</span></label>{% endfor %}</div></fieldset>
+      <fieldset><legend>원하는 기간</legend><div class="dl-opts">{% for a in periods %}<label><input type="radio" name="period" value="{{ a }}" {{ 'checked' if loop.first }}><span>{{ a }}</span></label>{% endfor %}</div></fieldset>
+      <fieldset><legend>연락받기 편한 시간</legend><div class="dl-opts">{% for a in whens %}<label><input type="radio" name="when" value="{{ a }}" {{ 'checked' if loop.first }}><span>{{ a }}</span></label>{% endfor %}</div></fieldset>
+      <div class="dl-f"><label for="askph">연락받을 번호</label><input id="askph" name="phone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" value="{{ c.phone or '' }}" required></div>
+      <div class="dl-f"><label for="asknote">남기고 싶은 말 <span>(선택)</span></label><input id="asknote" name="note" maxlength="200" placeholder="예) 아이 대학 자금으로 생각 중이에요"></div>
+      <p class="dl-err" id="askerr" role="alert" hidden></p>
+      <button class="dl-btn navy" type="submit" id="asksend">요청 보내기</button>
+      <button class="dl-btn plain" type="button" data-close>닫기</button>
+    </div>
+    <div id="ask-done" hidden>
+      <div class="dl-done"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#14264B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h2>요청을 보냈어요</h2>
+      <p class="dl-sub">{{ advisor.name }} {{ advisor.title }}이 직접 계산해서 연락드릴게요.</p>
+      <button class="dl-btn navy" type="button" data-close>확인</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+(function(){
+  var SAVE = 10260 / 8400;                 // 연 4% 적금(세후) — 월 100만원 기준 비율
+  function won(n){ n = Math.round(n); var e = Math.floor(n/10000), r = n%10000;
+    return (e ? e + '억' + (r ? ' ' : '') : '') + (r || !e ? r.toLocaleString('ko-KR') + '만' : '') + '원'; }
+  function set(k, t){ document.querySelectorAll('[data-v="'+k+'"]').forEach(function(el){ el.textContent = t; }); }
+  function calc(m){
+    var paid = m*84, recv = paid*1.5, save = paid*SAVE;
+    set('m', m + '만원'); set('paid', won(paid)); set('recv', won(recv)); set('save', won(save));
+    set('diff', '+' + won(recv - save));
+    document.getElementById('savebar').style.width = (save/recv*100).toFixed(1) + '%';
+    document.querySelectorAll('.dl-chips button').forEach(function(b){ b.setAttribute('aria-checked', +b.dataset.m === m ? 'true' : 'false'); });
+    var r = document.querySelector('#askf input[name=amount][value="' + m + '만원"]'); if (r) r.checked = true;
+  }
+  document.querySelectorAll('.dl-chips button').forEach(function(b){ b.addEventListener('click', function(){ calc(+b.dataset.m); }); });
+
+  var sh = document.getElementById('ask'), f = document.getElementById('askf'), er = document.getElementById('askerr');
+  document.getElementById('askopen').onclick = function(){
+    document.getElementById('ask-form').hidden = false; document.getElementById('ask-done').hidden = true; er.hidden = true;
+    sh.hidden = false; f.querySelector('input:checked').focus();
+  };
+  sh.addEventListener('click', function(e){ if (e.target === sh || e.target.hasAttribute('data-close')) sh.hidden = true; });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') sh.hidden = true; });
+  f.addEventListener('submit', function(e){
+    if (!window.fetch) return;
+    e.preventDefault();
+    var btn = document.getElementById('asksend'); btn.disabled = true; btn.textContent = '보내는 중…'; er.hidden = true;
+    fetch('/ask', {method:'POST', body:new FormData(f), headers:{'Accept':'application/json'}, credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j.ok){ document.getElementById('ask-form').hidden = true; document.getElementById('ask-done').hidden = false; }
+        else { er.textContent = j.err || '보내지 못했어요. 다시 눌러 주세요.'; er.hidden = false; }
+      })
+      .catch(function(){ er.textContent = '인터넷 연결을 확인하고 다시 눌러 주세요.'; er.hidden = false; })
+      .then(function(){ btn.disabled = false; btn.textContent = '요청 보내기'; });
+  });
+})();
+</script>
+{% endblock %}

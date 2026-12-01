@@ -1,0 +1,192 @@
+{% extends "base_a.html" %}
+{% block title %}{{ c.name or '새 고객' }}{% endblock %}
+{% block body %}
+<form method="post" action="/admin/customer/{{ c.id }}" style="display:flex;flex-direction:column;gap:22px">
+<div class="bar">
+  <div style="display:flex;flex-direction:column;gap:4px"><a href="/admin" class="muted" style="font-size:14px;text-decoration:none">← 고객 관리</a><h1>{{ (c.name ~ ' 님 보장 입력') if c.name else '새 고객 추가' }}</h1></div>
+  <div class="btns">
+    {% if c.updated_at %}<span class="muted" style="font-size:13px">마지막 저장 {{ c.updated_at[5:] }}</span>{% endif %}
+    {% if c.id != 'new' %}<button type="button" class="abtn ghost" data-name="{{ c.name }}" onclick="copyGuide(this,this.dataset.name)">안내 문자 복사</button><a class="abtn ghost" href="/admin/customer/{{ c.id }}/view" target="_blank" rel="noopener">고객 화면 보기</a><a class="abtn ghost" href="/admin/autofill?cid={{ c.id }}">엑셀로 채우기</a>{% endif %}
+    <button class="abtn" type="submit">저장</button>
+  </div>
+</div>
+{% if saved %}<div class="ok" role="status">저장했어요. 고객 앱에 바로 반영돼요.</div>{% endif %}
+{% if dups %}<div class="err" role="alert" style="line-height:1.6"><b>이름·생년월일이 같은 고객이 {{ dups|length }}명 더 있어요</b>{% for d in dups %} · <a href="/admin/customer/{{ d.id }}">{{ d.name }} ({{ d.phone or '휴대폰 없음' }})</a>{% endfor %}<br>
+같은 사람이면 하나를 삭제해 주세요. 다른 사람이면 두 고객 모두 <b>휴대폰 번호</b>를 넣어 주세요. 고객이 로그인할 때 휴대폰 뒤 4자리로 구분해요.</div>{% endif %}
+<details class="panel covfold" id="cov"{% if c.id == 'new' or not groups %} open{% endif %}>
+  <summary>
+    <span class="cf-t"><b>보장 내용</b>
+      <span class="cf-p"><span class="pill 충분">충분 {{ counts['충분'] }}</span><span class="pill 부족">부족 {{ counts['부족'] }}</span><span class="pill 없음">없음 {{ counts['없음'] }}</span></span></span>
+    {% set lack = [] %}{% for g in groups %}{% for r in g.rows %}{% if r.verdict == '부족' %}{% set _ = lack.append(r.item) %}{% endif %}{% endfor %}{% endfor %}
+    {% if lack %}<span class="cf-l">부족: {{ lack|join(', ') }}</span>{% endif %}
+    <span class="cf-o"><span class="cf-open">펼쳐서 보기 · 수정</span><span class="cf-close">접기</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+  </summary>
+  <div class="cf-b">
+    <p class="cf-x">금액은 만원 단위 숫자 (1억 = 10000). 실손·운전자처럼 가입 여부만 보는 항목은 "가입". 비우면 '없음'.<br>한 담보를 여러 보험사로 가입했으면 "여러 보험사"를 눌러 보험사별 금액을 넣으세요. 가입금액은 자동으로 더해져요.</p>
+<div class="scroll">
+    <table class="tbl" style="min-width:700px" id="covtbl">
+      <thead><tr><th style="padding-left:16px">묶음</th><th>항목</th><th>가입금액</th><th>권장금액</th><th>보험사</th><th style="text-align:center">판정</th></tr></thead>
+      <tbody>
+      {% for g in groups %}{% for r in g.rows %}
+        <tr>
+          <td style="padding-left:16px"><input class="ain" name="cv_grp" value="{{ r.grp }}" aria-label="묶음" style="width:130px"></td>
+          <td><input class="ain" name="cv_item" value="{{ r.item }}" aria-label="항목" style="width:210px"></td>
+          <td><input class="ain" name="cv_amount" value="{{ r.amount }}" aria-label="{{ r.item }} 가입금액" style="width:100px;text-align:right" placeholder="0"></td>
+          <td><input class="ain" name="cv_rec" value="{{ r.recommended }}" aria-label="{{ r.item }} 권장금액" style="width:100px;text-align:right;background:#F4F6FA;color:#5A6478"></td>
+          <td class="inscell"><select class="ain single" name="cv_ins" aria-label="{{ r.item }} 보험사" style="width:150px"><option value="">선택</option>{% for n in insurers %}<option {{ 'selected' if n==r.insurer }}>{{ n }}</option>{% endfor %}{% if r.insurer and r.insurer not in insurers %}<option selected>{{ r.insurer }}</option>{% endif %}</select><div class="pairs"></div><input type="hidden" name="cv_parts" value='{{ (r.parts or [])|tojson }}'><button type="button" class="splitbtn" onclick="splitRow(this)">여러 보험사</button></td>
+          <td style="text-align:center"><span class="pill {{ r.verdict }}">{{ r.verdict }}</span></td>
+        </tr>
+      {% endfor %}{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <button type="button" class="abtn ghost" style="margin:12px 16px 16px;align-self:flex-start;height:40px" onclick="addCov()">항목 추가</button>
+  </div>
+</details>
+<div class="cols ecols">
+
+  <div class="narrow">
+    <section class="box">
+      <h2>기본 정보</h2>
+      <div class="g2">
+        <div class="af"><label for="name">이름</label><input id="name" name="name" value="{{ c.name }}" required></div>
+        <div class="af"><label for="birth">생년월일 8자리</label><input id="birth" name="birth" value="{{ c.birth }}" inputmode="numeric" maxlength="8" required></div>
+      </div>
+      <div class="af"><label for="rrn">주민등록번호</label>
+        <div style="display:flex;gap:8px"><input id="rrn" name="rrn" type="password" autocomplete="off" inputmode="numeric" placeholder="{{ '저장됨 (바꿀 때만 입력)' if c.has_rrn else '13자리' }}" style="flex:1;min-width:0;letter-spacing:2px">
+        {% if c.has_rrn %}<button type="button" class="abtn ghost" style="height:40px" onclick="showRrn(this)">보기</button>{% endif %}</div>
+        <small>암호화해서 저장돼요. 고객 앱에는 보이지 않고 청구서에만 들어가요.</small></div>
+      <div class="g2">
+        <div class="af"><label for="phone">휴대폰</label><input id="phone" name="phone" value="{{ c.phone }}" placeholder="010-0000-0000"></div>
+        <div class="af"><label for="sd">실손 가입일</label><input id="sd" name="silson_date" value="{{ c.silson_date or '' }}" placeholder="2019.05.21" oninput="guessGen()"></div>
+      </div>
+      <div class="af"><label for="gen">실손 세대</label>
+        <select id="gen" name="gen" onchange="guessGen()"><option value="자동" {{ 'selected' if c.gen_auto }}>자동 (가입일로 판단)</option>{% for g in gens %}<option {{ 'selected' if (not c.gen_auto) and g==c.gen }}>{{ g }}</option>{% endfor %}</select>
+        <small id="genhint">{% if c.gen_auto and c.silson_date %}가입일 기준 {{ c.gen }}{% endif %}</small>
+        <small>4세대 가입자가 5세대로 재가입한 경우처럼 가입일과 다르면 직접 골라 주세요.</small></div>
+      <div class="af"><label for="address">주소</label><input id="address" name="address" value="{{ c.address }}"></div>
+      <div class="af"><label for="meet_addr">미팅 장소 주소 <span class="muted" style="font-weight:400">(고객에게 안 보여요)</span></label>
+        <div style="display:flex;gap:8px"><input id="meet_addr" name="meet_addr" maxlength="200" value="{{ c.meet_addr or '' }}" placeholder="예) 마곡나루역 3번 출구 OO카페" style="flex:1">
+        <button type="button" class="abtn ghost" id="meetcp" onclick="(function(b){var t=document.getElementById('meet_addr').value.trim();if(!t){document.getElementById('meet_addr').focus();return;}var done=function(){var o=b.textContent;b.textContent='복사했어요 ✓';setTimeout(function(){b.textContent=o},1500)};if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done)}else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}})(this)">주소 복사</button></div></div>
+      <div class="af"><label for="note">담당자 의견 (고객 리포트에 보여요)</label><textarea id="note" name="note" rows="3">{{ c.note }}</textarea></div>
+    </section>
+
+    <section class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2>가입 보험</h2><button type="button" class="abtn ghost" style="height:34px" onclick="addPol()">추가</button></div>
+      <small class="muted" style="font-size:12px">실손 보험에 체크해 두면 청구할 때 그 보험사 청구서가 자동으로 만들어져요.</small>
+      <div id="pols" style="display:flex;flex-direction:column;gap:10px">
+      {% for p in c.policies %}
+        <div class="pol" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:10px;border-top:1px solid #E6EAF1">
+          <select class="ain" name="pl_ins" aria-label="보험사"><option value="">보험사 선택</option>{% for n in insurers %}<option {{ 'selected' if n==p.insurer }}>{{ n }}</option>{% endfor %}</select>
+          <input class="ain" name="pl_product" value="{{ p.product }}" placeholder="상품명" aria-label="상품명">
+          <input class="ain" name="pl_premium" value="{{ p.premium }}" placeholder="월 보험료 (예: 89,400)" aria-label="월 보험료">
+          <input class="ain" name="pl_date" value="{{ p.join_date }}" placeholder="가입일 (2021.04.08)" aria-label="가입일">
+          <input class="ain" name="pl_term" value="{{ p.term }}" placeholder="납기/만기 (20년납 100세만기)" aria-label="납기/만기">
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" name="pl_silson" value="{{ loop.index0 }}" {{ 'checked' if p.is_silson }}> 실손 보험</label>
+        </div>
+      {% endfor %}
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>보험금 받을 계좌</h2>
+      {% if c.has_account %}<span style="font-size:15px">{{ c.bank }} {{ c.account_masked }}</span>{% else %}<span class="muted" style="font-size:14px">아직 없어요. 고객이 앱에서 등록하거나 여기서 넣을 수 있어요.</span>{% endif %}
+      <div class="g2">
+        <div class="af"><label for="bank">은행</label><input id="bank" name="bank" value="{{ c.bank }}" placeholder="KB국민은행"></div>
+        <div class="af"><label for="account">계좌번호</label><input id="account" name="account" placeholder="{{ '바꿀 때만 입력' if c.has_account else '숫자만' }}" inputmode="numeric"></div>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>피보험자가 미성년자일 때</h2>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" name="minor" value="1" {{ 'checked' if c.minor }}> 미성년자 (청구서에 계약자를 법정대리인으로 기입)</label>
+      <div class="g2">
+        <div class="af"><label for="c_name">계약자 이름</label><input id="c_name" name="c_name" value="{{ c.c_name }}"></div>
+        <div class="af"><label for="relation">피보험자와의 관계</label><select id="relation" name="relation"><option value="">선택</option><option {{ 'selected' if c.relation=='모' }}>모</option><option {{ 'selected' if c.relation=='부' }}>부</option></select></div>
+        <div class="af"><label for="c_rrn">계약자 주민번호</label><input id="c_rrn" name="c_rrn" type="password" autocomplete="off" placeholder="{{ '저장됨' if c.c_rrn_enc else '13자리' }}"></div>
+        <div class="af"><label for="c_phone">계약자 휴대폰</label><input id="c_phone" name="c_phone" value="{{ c.c_phone }}"></div>
+      </div>
+      <div class="af"><label for="c_address">계약자 주소</label><input id="c_address" name="c_address" value="{{ c.c_address }}"></div>
+    </section>
+  </div>
+</div>
+</form>
+{% if c.id != 'new' %}
+<div class="two memo2">
+<section class="panel memo" id="memo">
+  <h2>상담 메모</h2>
+  <form method="post" action="/admin/customer/{{ c.id }}/memo" class="mf">
+    <input name="date" type="date" value="{{ today }}" aria-label="날짜">
+    <textarea name="text" rows="2" placeholder="예) 통화 · 뇌혈관 보완 고민 중, 다음 주 다시 연락" required aria-label="메모 내용"></textarea>
+    <button class="abtn" type="submit">메모 남기기</button>
+  </form>
+  <ul class="ml">
+  {% for m in memos %}<li><time>{{ m.at[:10]|replace('-','.') }}</time><p>{{ m.text }}</p>
+    <form method="post" action="/admin/customer/{{ c.id }}/memo/{{ m.id }}/delete" onsubmit="return confirm('이 메모를 지울까요?')"><button class="x" aria-label="메모 지우기">지우기</button></form></li>
+  {% else %}<li class="muted" style="border:none">아직 메모가 없어요. 상담하거나 통화한 내용을 날짜별로 남겨 두세요.</li>{% endfor %}
+  </ul>
+</section>
+<section class="panel memo">
+  <h2>청구 내역</h2>
+  <ul class="ml">
+  {% for k in claims %}<li><time>{{ k.created_at[:10]|replace('-','.') }}</time><p><b>{{ k.status }}</b> · {{ k.visit or '청구' }}{% if k.estimate is not none %} · 예상 {{ "{:,}".format(k.estimate) }}원{% endif %}{% if k.paid is not none %} · 받은 금액 {{ "{:,}".format(k.paid) }}원{% endif %}</p></li>
+  {% else %}<li class="muted" style="border:none">앱으로 들어온 청구가 없어요.</li>{% endfor %}
+  </ul>
+  {% if claims %}<a href="/admin/claims" style="font-size:14px;font-weight:600">청구 관리에서 상태 바꾸기</a>{% endif %}
+</section>
+</div>
+<form method="post" action="/admin/customer/{{ c.id }}/delete" onsubmit="return confirm('{{ c.name }} 님 정보를 모두 지울까요? 되돌릴 수 없어요.')">
+  <button class="abtn danger" type="submit">이 고객 삭제</button>
+</form>
+{% endif %}
+<template id="covrow"><tr><td style="padding-left:16px"><input class="ain" name="cv_grp" placeholder="묶음" style="width:130px"></td><td><input class="ain" name="cv_item" placeholder="항목 이름" style="width:210px"></td><td><input class="ain" name="cv_amount" style="width:100px;text-align:right"></td><td><input class="ain" name="cv_rec" style="width:100px;text-align:right;background:#F4F6FA"></td><td class="inscell"><select class="ain single" name="cv_ins" style="width:150px"><option value="">선택</option>{% for n in insurers %}<option>{{ n }}</option>{% endfor %}</select><div class="pairs"></div><input type="hidden" name="cv_parts" value="[]"><button type="button" class="splitbtn" onclick="splitRow(this)">여러 보험사</button></td><td></td></tr></template>
+<template id="polrow"><div class="pol" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:10px;border-top:1px solid #E6EAF1"><select class="ain" name="pl_ins"><option value="">보험사 선택</option>{% for n in insurers %}<option>{{ n }}</option>{% endfor %}</select><input class="ain" name="pl_product" placeholder="상품명"><input class="ain" name="pl_premium" placeholder="월 보험료"><input class="ain" name="pl_date" placeholder="가입일 (2021.04.08)"><input class="ain" name="pl_term" placeholder="납기/만기 (20년납 100세만기)"><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" name="pl_silson"> 실손 보험</label></div></template>
+<script>
+
+function tr_(el){return el.closest('tr');}
+function pairsOf(td){var out=[];td.querySelectorAll('.pair').forEach(function(p){var i=p.querySelector('select').value,a=p.querySelector('input').value.trim();if(i||a)out.push({insurer:i,amount:a});});return out;}
+function syncRow(td){
+  var ps=pairsOf(td), hid=td.querySelector('input[name=cv_parts]'), amt=tr_(td).querySelector('input[name=cv_amount]');
+  hid.value=JSON.stringify(ps);
+  var sum=0,num=false,join=false;ps.forEach(function(p){var d=p.amount.replace(/[^0-9.]/g,'');if(d){sum+=parseFloat(d);num=true;}else if(p.amount.indexOf('가입')>=0)join=true;});
+  amt.value=num?String(Math.round(sum*100)/100):(join?'가입':'');
+  var big=ps.slice().sort(function(a,b){return (parseFloat(b.amount.replace(/[^0-9.]/g,''))||0)-(parseFloat(a.amount.replace(/[^0-9.]/g,''))||0)})[0];
+  td.querySelector('select.single').value=big?big.insurer:'';
+}
+function addPair(td,ins,a){
+  var single=td.querySelector('select.single'), d=document.createElement('div');d.className='pair';
+  var sel=single.cloneNode(true);sel.className='ain';sel.removeAttribute('name');sel.style.width='130px';sel.value=ins||'';sel.setAttribute('aria-label','보험사');
+  var inp=document.createElement('input');inp.className='ain';inp.style.width='80px';inp.style.textAlign='right';inp.placeholder='만원';inp.value=a||'';inp.setAttribute('aria-label','이 보험사 금액');
+  var x=document.createElement('button');x.type='button';x.className='px';x.textContent='×';x.setAttribute('aria-label','이 보험사 빼기');
+  x.onclick=function(){d.remove();if(td.querySelectorAll('.pair').length<2){unsplit(td);}else syncRow(td);};
+  sel.onchange=inp.oninput=function(){syncRow(td);};
+  d.append(sel,inp,x);td.querySelector('.pairs').appendChild(d);
+}
+function setSplit(td,ps){
+  td.classList.add('split');td.querySelector('.pairs').innerHTML='';
+  ps.forEach(function(p){addPair(td,p.insurer,p.amount);});
+  var add=document.createElement('button');add.type='button';add.className='splitbtn';add.textContent='+ 보험사 추가';add.onclick=function(){add.remove();addPair(td,'','');td.querySelector('.pairs').appendChild(add);};
+  td.querySelector('.pairs').appendChild(add);
+  tr_(td).querySelector('input[name=cv_amount]').readOnly=true;syncRow(td);
+}
+function unsplit(td){
+  var ps=pairsOf(td);td.classList.remove('split');td.querySelector('.pairs').innerHTML='';
+  var amt=tr_(td).querySelector('input[name=cv_amount]');amt.readOnly=false;
+  if(ps[0]){td.querySelector('select.single').value=ps[0].insurer;amt.value=ps[0].amount;}
+  td.querySelector('input[name=cv_parts]').value='[]';
+}
+function splitRow(b){var td=b.closest('td');var cur=td.querySelector('select.single').value, a=tr_(td).querySelector('input[name=cv_amount]').value;setSplit(td,[{insurer:cur,amount:a},{insurer:'',amount:''}]);}
+document.querySelectorAll('td.inscell').forEach(function(td){try{var ps=JSON.parse(td.querySelector('input[name=cv_parts]').value||'[]');if(ps.length>1)setSplit(td,ps);}catch(e){}});
+function addCov(){document.querySelector('#covtbl tbody').appendChild(document.getElementById('covrow').content.cloneNode(true));}
+function addPol(){var box=document.getElementById('pols');box.appendChild(document.getElementById('polrow').content.cloneNode(true));renum();}
+function renum(){document.querySelectorAll('#pols .pol input[name=pl_silson]').forEach(function(x,i){x.value=i;});}
+renum();
+var PERIODS={{ periods|tojson }};
+function guessGen(){var sel=document.getElementById('gen'),h=document.getElementById('genhint');if(sel.value!=='자동'){h.textContent='';return;}
+ var d=(document.getElementById('sd').value||'').replace(/[^0-9]/g,'');if(d.length<6){h.textContent='가입일을 넣으면 세대를 알려드려요 (없으면 4세대로 계산)';return;}
+ var ymd=(d+'01').slice(0,8),g='';PERIODS.forEach(function(p){if(p[1]<=ymd&&ymd<=p[2])g=p[0];});
+ h.textContent=g?('가입일 기준 '+g):'날짜를 확인해 주세요';}
+guessGen();
+function showRrn(b){fetch('/admin/customer/{{ c.id }}/rrn').then(function(r){return r.json()}).then(function(j){b.textContent=j.rrn||'없음';b.disabled=true;});}
+</script>
+{% endblock %}

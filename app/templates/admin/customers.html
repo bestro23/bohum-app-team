@@ -1,0 +1,110 @@
+{% extends "base_a.html" %}
+{% block title %}고객 관리{% endblock %}
+{% block body %}
+<div class="bar">
+  <div style="display:flex;flex-direction:column;gap:6px"><h1>고객 관리</h1><p class="muted" style="margin:0;font-size:15px">여기서 저장한 내용이 고객 앱 보장리포트에 바로 보여요.</p></div>
+  <div class="btns"><a class="abtn ghost" href="/admin/autofill">엑셀로 자동 입력</a><a class="abtn" href="/admin/customer/new">새 고객 추가</a></div>
+</div>
+<div class="stats">
+  <div><span class="muted" style="font-size:14px">전체 고객</span><b>{{ stats.all }}명</b></div>
+  <a class="st-link" href="/admin?f=never"><span class="muted" style="font-size:14px">한 번도 안 들어온 고객</span><b style="color:#B4500F">{{ stats.never }}명</b></a>
+  <div><span class="muted" style="font-size:14px">계좌 미등록</span><b>{{ stats.noacc }}명</b></div>
+</div>
+<section class="panel">
+  <form method="get" action="/admin" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px">
+    <label for="q" class="sr">고객 검색</label>
+    <input id="q" name="q" value="{{ q }}" placeholder="이름이나 생년월일로 찾기" class="ain" style="flex:1 1 280px;max-width:420px;height:44px">
+    <input type="hidden" name="f" value="{{ f }}">
+    <button class="abtn ghost" type="submit">검색</button>
+    <div style="display:flex;gap:6px">
+      <a class="pill {{ '충분' if f=='' }}" href="/admin?q={{ q }}" style="text-decoration:none;padding:8px 14px">전체</a>
+      <a class="pill {{ '충분' if f=='never' }}" href="/admin?f=never&q={{ q }}" style="text-decoration:none;padding:8px 14px">안 들어온 고객</a>
+      <a class="pill {{ '충분' if f=='noacc' }}" href="/admin?f=noacc&q={{ q }}" style="text-decoration:none;padding:8px 14px">계좌 미등록</a>
+    </div>
+  </form>
+  <div class="scroll">
+  <table class="tbl nw ctbl">
+    <thead><tr><th>이름</th><th>생년월일 · 실손</th><th>보장 현황 <span class="muted" style="font-weight:400">충분·부족·없음</span></th><th>주민번호·계좌</th><th>마지막 접속 · 최근 수정</th><th>미팅 장소</th><th><span class="sr">수정</span></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      {% set t = r.counts['충분'] + r.counts['부족'] + r.counts['없음'] %}
+      <tr>
+        <td><a href="/admin/customer/{{ r.id }}" style="font-weight:600;text-decoration:none">{{ r.name }}</a>{% if r.memo %}<div class="muted" style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:400" title="{{ r.memo.text }}">{{ r.memo.at[5:10]|replace('-','.') }} {{ r.memo.text }}</div>{% endif %}{% if r.dup %} <span title="이름·생년월일이 같은 고객이 있어요" style="font-size:11px;font-weight:700;color:#fff;background:#B4500F;border-radius:5px;padding:2px 6px;vertical-align:2px">동명이인</span>{% endif %}</td>
+        <td class="muted">{{ r.birth[:4] }}.{{ r.birth[4:6] }}.{{ r.birth[6:] }}<div style="font-size:12px;color:var(--ink)">실손 {{ r.gen }}{% if r.gen_auto and r.silson_date %}<span class="muted"> (가입일)</span>{% endif %}</div></td>
+        <td><div style="display:flex;align-items:center;gap:12px"><div class="mini" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#14264B"></i><i style="flex:{{ r.counts['부족'] }};background:#F5C518"></i><i style="flex:{{ r.counts['없음'] }};background:#C3CBD9"></i>{% endif %}</div><span class="muted" style="font-size:13px;white-space:nowrap">{{ r.counts['충분'] }} · {{ r.counts['부족'] }} · {{ r.counts['없음'] }}</span></div></td>
+        <td style="font-size:13px">{% if r.has_rrn %}주민{% else %}<span style="color:#B4500F">주민 없음</span>{% endif %} · {% if r.has_account %}계좌{% else %}<span style="color:#B4500F">계좌 없음</span>{% endif %}</td>
+        <td style="font-size:14px">{% if r.last_seen %}{{ r.last_seen[5:16] }}{% else %}<span class="muted">-</span>{% endif %}<div class="muted" style="font-size:12px">수정 {{ (r.updated_at or '')[5:16] }}</div></td>
+        <td class="mt" data-id="{{ r.id }}" data-addr="{{ r.meet_addr or '' }}">
+          <div class="mt-v"{% if not r.meet_addr %} hidden{% endif %}><button type="button" class="mt-t" title="{{ r.meet_addr or '' }} (눌러서 수정)" aria-label="{{ r.name }} 미팅 장소 수정">{{ r.meet_addr or '' }}</button><button type="button" class="abtn sm mt-cp">복사</button></div>
+          <button type="button" class="mt-add"{% if r.meet_addr %} hidden{% endif %}>+ 주소</button>
+          <form class="mt-f" hidden><label class="sr" for="mt{{ r.id }}">{{ r.name }} 미팅 장소 주소</label><input id="mt{{ r.id }}" class="ain" name="addr" maxlength="200" placeholder="예) 마곡나루역 3번 출구 OO카페"><button class="abtn sm">저장</button><button type="button" class="abtn ghost sm mt-x">취소</button></form>
+        </td>
+        <td style="text-align:right;white-space:nowrap">{% if r.phone %}<a class="abtn sm mcall" href="tel:{{ r.phone|replace('-','')|replace(' ','') }}" aria-label="{{ r.name }}에게 전화">전화</a>{% endif %}<button type="button" class="abtn ghost sm" data-name="{{ r.name }}" onclick="copyGuide(this,this.dataset.name)">안내 문자</button> <a class="abtn ghost sm" href="/admin/customer/{{ r.id }}/view" target="_blank" rel="noopener">고객 화면</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" style="padding:40px;text-align:center" class="muted">아직 고객이 없어요. 오른쪽 위 "새 고객 추가"로 시작하세요.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {# ---------- 폰 화면: 고객 카드 ---------- #}
+  <div class="mcl">
+  {% for r in rows %}
+    {% set t = r.counts['충분'] + r.counts['부족'] + r.counts['없음'] %}
+    <article class="mc">
+      <a class="mc-hd" href="/admin/customer/{{ r.id }}">
+        <span class="mc-av" aria-hidden="true">{{ r.name[:1] }}</span>
+        <span class="mc-nm"><b>{{ r.name }}{% if r.dup %}<em class="mc-dup">동명이인</em>{% endif %}</b><small>{{ r.birth[:4] }}.{{ r.birth[4:6] }}.{{ r.birth[6:] }} · 실손 {{ r.gen }}</small></span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9AA6BB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </a>
+      <div class="mc-cov">
+        <div class="mc-bar" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#14264B"></i><i style="flex:{{ r.counts['부족'] }};background:#F5C518"></i><i style="flex:{{ r.counts['없음'] }};background:#C3CBD9"></i>{% endif %}</div>
+        <div class="mc-n"><span>충분 <b>{{ r.counts['충분'] }}</b></span><span class="y">부족 <b>{{ r.counts['부족'] }}</b></span><span class="g">없음 <b>{{ r.counts['없음'] }}</b></span></div>
+      </div>
+      <div class="mc-meta">
+        <span>{% if r.last_seen %}접속 {{ r.last_seen[5:10]|replace('-','.') }} {{ r.last_seen[11:16] }}{% else %}<em class="warn">아직 안 들어옴</em>{% endif %}</span>
+        {% if not r.has_rrn %}<em class="warn">주민 없음</em>{% endif %}{% if not r.has_account %}<em class="warn">계좌 없음</em>{% endif %}
+      </div>
+      {% if r.memo %}<p class="mc-memo">{{ r.memo.at[5:10]|replace('-','.') }} {{ r.memo.text }}</p>{% endif %}
+      <div class="mt mc-mt" data-id="{{ r.id }}" data-addr="{{ r.meet_addr or '' }}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <div class="mt-v"{% if not r.meet_addr %} hidden{% endif %}><button type="button" class="mt-t" aria-label="{{ r.name }} 미팅 장소 수정">{{ r.meet_addr or '' }}</button><button type="button" class="abtn sm mt-cp">복사</button></div>
+        <button type="button" class="mt-add"{% if r.meet_addr %} hidden{% endif %}>미팅 장소 넣기</button>
+        <form class="mt-f" hidden><label class="sr" for="mtm{{ r.id }}">{{ r.name }} 미팅 장소 주소</label><input id="mtm{{ r.id }}" class="ain" name="addr" maxlength="200" placeholder="예) 마곡나루역 3번 출구 OO카페"><button class="abtn sm">저장</button><button type="button" class="abtn ghost sm mt-x">취소</button></form>
+      </div>
+      <div class="mc-acts">
+        {% if r.phone %}<a class="abtn mc-call" href="tel:{{ r.phone|replace('-','')|replace(' ','') }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>전화</a>{% else %}<span class="abtn ghost off" aria-disabled="true">번호 없음</span>{% endif %}
+        <button type="button" class="abtn ghost" data-name="{{ r.name }}" onclick="copyGuide(this,this.dataset.name)">안내 문자</button>
+        <a class="abtn ghost" href="/admin/customer/{{ r.id }}/view" target="_blank" rel="noopener">고객 화면</a>
+      </div>
+    </article>
+  {% else %}<p class="muted" style="text-align:center;padding:30px 0">아직 고객이 없어요. "새 고객 추가"로 시작하세요.</p>{% endfor %}
+  </div>
+</section>
+<script>
+(function(){
+  function copy(text, btn){
+    function ok(){ var t = btn.textContent; btn.textContent = '복사 ✓'; btn.classList.add('ok'); setTimeout(function(){ btn.textContent = t; btn.classList.remove('ok'); }, 1500); }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(ok, fallback); } else { fallback(); }
+    function fallback(){ var a = document.createElement('textarea'); a.value = text; a.setAttribute('readonly',''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch(e) { prompt('아래 주소를 길게 눌러 복사하세요', text); } a.remove(); }
+  }
+  document.querySelectorAll('.mt[data-id]').forEach(function(td){
+    td._show = function(){ show(); };
+    var v = td.querySelector('.mt-v'), add = td.querySelector('.mt-add'), f = td.querySelector('.mt-f'), inp = f.querySelector('input');
+    function edit(){ document.querySelectorAll('.mt-f:not([hidden]) .mt-x').forEach(function(x){ x.click(); }); inp.value = td.dataset.addr; f.hidden = false; inp.focus(); inp.select(); }
+    function show(){ f.hidden = true; var a = td.dataset.addr; v.hidden = !a; add.hidden = !!a; td.querySelector('.mt-t').textContent = a; td.querySelector('.mt-t').title = a + ' (눌러서 수정)'; }
+    td.querySelector('.mt-cp').onclick = function(){ copy(td.dataset.addr, this); };
+    td.querySelector('.mt-t').onclick = edit; add.onclick = edit; td.querySelector('.mt-x').onclick = show;
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Escape') show(); });
+    f.onsubmit = function(e){
+      e.preventDefault();
+      var b = new FormData(); b.append('addr', inp.value);
+      fetch('/admin/customer/' + td.dataset.id + '/meet', {method:'POST', body:b, credentials:'same-origin'})
+        .then(function(r){ return r.json(); })
+        .then(function(j){ if (j.ok) { document.querySelectorAll('.mt[data-id="' + td.dataset.id + '"]').forEach(function(o){ o.dataset.addr = j.addr; o._show(); }); } else { alert('저장하지 못했어요. 다시 로그인해 주세요.'); } })
+        .catch(function(){ alert('인터넷 연결을 확인해 주세요.'); });
+    };
+  });
+})();
+</script>
+{% endblock %}

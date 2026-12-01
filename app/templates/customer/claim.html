@@ -1,0 +1,164 @@
+{% extends "base_m.html" %}{% from "icons.html" import back, camera, check %}
+{% block title %}청구서류 올리기{% endblock %}
+{% block body %}
+<div class="top"><a class="back" href="/report" aria-label="홈으로 돌아가기">{{ back() }}</a><h1>청구서류 올리기</h1></div>
+<div style="background:#14264B;color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px">
+  {% if ai_on %}<span style="font-size:15px;font-weight:600">사진만 올리면 예상 금액을 알려드려요</span>
+  <p style="margin:0;font-size:13px;line-height:1.6;color:#C9D3E6">AI가 서류를 읽고 {{ c.name }} 님 보험 기준으로 계산해요. 접수는 {{ advisor.name }} {{ advisor.title }}이 진행합니다.</p>
+  {% else %}<span style="font-size:15px;font-weight:600">영수증 사진과 금액만 넣어 주세요</span>
+  <p style="margin:0;font-size:13px;line-height:1.6;color:#C9D3E6">{{ c.name }} 님 실손 보험 기준으로 예상 금액을 바로 계산해 드려요. 접수는 {{ advisor.name }} {{ advisor.title }}이 진행합니다.</p>{% endif %}
+</div>
+{% if err %}<div class="err" role="alert">{{ err }}</div>{% endif %}
+
+<section class="card pad sec" id="account">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-size:16px;font-weight:600;margin:0">보험금 받을 계좌</h2>
+  {% if not edit %}<a href="/claim?edit=1#account" style="height:44px;display:flex;align-items:center;font-size:14px;font-weight:600">변경</a>{% endif %}</div>
+  {% if not edit %}
+  <div class="acc"><div class="bk">{{ c.bank[:2] }}</div><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">{{ c.bank }} {{ c.account_masked }}</span><span class="muted" style="font-size:13px">예금주 {{ c.name }} · 저장된 계좌</span></div></div>
+  <p class="muted" style="margin:0;font-size:13px">다음 청구 때도 이 계좌가 자동으로 들어가요.</p>
+  {% else %}
+  <form method="post" action="/account" style="display:flex;flex-direction:column;gap:12px">
+    <div class="f"><label for="bank">은행</label><select id="bank" name="bank" required><option value="">선택</option>{% for b in banks %}<option {{ 'selected' if b==c.bank }}>{{ b }}</option>{% endfor %}</select></div>
+    <div class="f"><label for="account">계좌번호 (- 없이)</label><input id="account" name="account" inputmode="numeric" placeholder="계좌번호 입력" required style="letter-spacing:1px"></div>
+    <span class="muted" style="font-size:13px">예금주는 본인({{ c.name }}) 명의만 가능해요.</span>
+    <div style="display:grid;grid-template-columns:repeat({{ 2 if c.has_account else 1 }},minmax(0,1fr));gap:8px">
+      {% if c.has_account %}<a class="btn ghost" href="/claim" style="height:48px;font-size:15px">취소</a>{% endif %}
+      <button class="btn" type="submit" style="height:48px;font-size:15px">저장</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+
+<form method="post" action="/claim" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:18px" id="cf" data-send data-shrink>
+  <section class="card pad sec" id="photos">
+    <div style="display:flex;flex-direction:column;gap:4px"><h2 style="font-size:16px;font-weight:600;margin:0">서류 사진</h2>
+    <span class="muted" style="font-size:13px;line-height:1.5">영수증, 세부내역서, 약봉투, 진단서 등 받은 서류를 모두 찍어 주세요.</span></div>
+    <div class="ph-btns">
+      <label class="ph-b"><input type="file" id="ph-pick" accept="image/*,application/pdf" multiple><span class="ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg></span><b>사진 올리기</b><small>앨범에서 고르기</small></label>
+      <label class="ph-b cam"><input type="file" id="ph-shot" accept="image/*" capture="environment"><span class="ic" aria-hidden="true">{{ camera() }}</span><b id="ph-shot-t">촬영하기</b><small id="ph-shot-s">카메라로 바로 찍기</small></label>
+    </div>
+    <div class="ph-grid" id="ph-grid" hidden></div>
+    <p class="ph-cnt" id="ph-cnt" hidden></p>
+    <p class="ph-q" id="ph-q" role="status" hidden></p>
+    <a class="ph-help" href="/docs-guide">어떤 서류가 필요한지 모르겠어요</a>
+  </section>
+  <section class="card pad sec">
+    <h2 style="font-size:16px;font-weight:600;margin:0">어떤 진료를 받으셨어요 <span class="tag">선택</span></h2>
+    <textarea name="illness" id="illness" rows="2" maxlength="200" class="ta" placeholder="예) 감기로 내과 다녀왔어요&#10;예) 넘어져서 손목이 골절됐어요"></textarea>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="muted" style="font-size:13px">입원하거나 수술했다면 눌러 주세요</span>
+    <div class="chips">
+      {% for v in ["통원","입원","수술"] %}<div><input type="radio" name="visit" id="v{{loop.index}}" value="{{ v }}" {{ 'checked' if loop.first }}><label for="v{{loop.index}}">{{ v }}</label></div>{% endfor %}
+    </div></div>
+  </section>
+  <details class="card sec amt ctr" id="ctr">
+    <summary><span><b>계약자가 달라요</b> <span class="tag">선택</span></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="amt-b">
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <div class="f"><label for="ct_name">계약자 이름</label><input id="ct_name" name="ct_name" maxlength="20" autocomplete="off" placeholder="예) 홍길동"></div>
+        <div class="f"><label for="ct_rel">관계 (선택)</label><select id="ct_rel" name="ct_rel"><option value="">고르기</option>{% for r in ["배우자","부모","자녀","형제자매","기타"] %}<option>{{ r }}</option>{% endfor %}</select></div>
+        <div class="f" style="grid-column:span 2"><label for="ct_rrn">계약자 주민등록번호</label><input id="ct_rrn" name="ct_rrn" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="13자리 (- 없이 넣어도 돼요)" style="letter-spacing:1px"></div>
+      </div>
+      <span class="muted" style="font-size:12.5px;line-height:1.5">주민등록번호는 이번 청구서에만 쓰이고 앱에 저장되지 않아요.</span>
+    </div>
+  </details>
+  <details class="card sec amt"{% if err and '금액' in err %} open{% endif %}>
+    <summary><span><b>낸 금액 · 실손 계산</b> <span class="tag">선택</span><small>넣으면 실손으로 받을 금액을 미리 계산해 드려요. 비워도 청구할 수 있어요.</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="amt-b">
+    <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">병원 종류</span>
+      <div class="chips">{% for v, l in [("의원","동네 의원"),("병원","병원"),("종합병원","종합·대학병원")] %}<div><input type="radio" name="hospital_level" id="hl{{loop.index}}" value="{{ v }}" {{ 'checked' if loop.first }}><label for="hl{{loop.index}}" style="font-size:14px">{{ l }}</label></div>{% endfor %}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+      <div class="f"><label for="hosp_total">병원비</label><input id="hosp_total" name="hosp_total" inputmode="numeric" placeholder="병원에서 낸 돈"></div>
+      <div class="f"><label for="pharmacy">약제비</label><input id="pharmacy" name="pharmacy" inputmode="numeric" placeholder="약국에서 낸 돈"></div>
+      <div class="f"><label for="noncovered">병원비 중 비급여</label><input id="noncovered" name="noncovered" inputmode="numeric" placeholder="모르면 비움"></div>
+      <div class="f"><label for="visit_date">진료일</label><input id="visit_date" name="visit_date" type="date"></div>
+      <div class="f" style="grid-column:span 2"><label for="hospital">병원 이름</label><input id="hospital" name="hospital" placeholder="○○정형외과"></div>
+    </div>
+    <span class="muted" style="font-size:12px;line-height:1.5">비급여는 병원 영수증 합계 줄의 '비급여' 칸 금액이에요. 비워 두면 전부 급여로 보고 계산해요.</span>
+    <button class="btn ghost" type="submit" name="action" value="estimate" id="go">실손 청구금액 계산해보기</button>
+    </div>
+  </details>
+  <div class="f"><label for="memo" style="font-size:15px;margin:0 4px">팀장에게 남길 말 (선택)</label><textarea id="memo" name="memo" rows="2" placeholder="예) 원본 서류는 다음에 만날 때 드릴게요" style="border:none;border-radius:16px"></textarea></div>
+  <p class="muted" style="margin:0 4px;font-size:13px;line-height:1.6">올린 사진은 앱에 저장되지 않아요. 청구하면 {{ advisor.name }} {{ advisor.title }}에게만 전달돼요.</p>
+  <p class="err" id="ph-err" role="alert" hidden></p>
+  <button class="btn" type="submit" name="action" value="send" id="send">{{ advisor.name }} {{ advisor.title }}에게 청구하기</button>
+</form>
+<script>
+document.querySelectorAll('#hosp_total,#noncovered,#pharmacy').forEach(function(i){i.addEventListener('input',function(){var d=i.value.replace(/[^0-9]/g,'');i.value=d?Number(d).toLocaleString('ko-KR'):'';});});
+(function(){
+  var MAXN = 30, form = document.getElementById('cf'), grid = document.getElementById('ph-grid'), cnt = document.getElementById('ph-cnt'), er = document.getElementById('ph-err');
+  var list = form._photos = [];
+  /* 사진 상태 살피기: 너무 어둡거나 흔들렸는지 (보내는 건 막지 않음) */
+  function photoQuality(file){
+  return new Promise(function(ok){
+    if (!/^image\//.test(file.type)) return ok(null);
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function(){
+      var W = 640, r = W / Math.max(img.naturalWidth, img.naturalHeight), w = Math.max(1, Math.round(img.naturalWidth * r)), h = Math.max(1, Math.round(img.naturalHeight * r));
+      var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+      var d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), sum = 0;
+      for (var i = 0, j = 0; i < d.length; i += 4, j++) { g[j] = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; sum += g[j]; }
+      var mean = sum / (w * h), lap = [];
+      for (var yy = 1; yy < h - 1; yy++) for (var xx = 1; xx < w - 1; xx++) { var k = yy*w + xx; lap.push(Math.abs(4*g[k] - g[k-1] - g[k+1] - g[k-w] - g[k+w])); }
+      lap.sort(function(a,b){return b-a}); var top = lap.slice(0, Math.max(1, Math.floor(lap.length*0.01))), s = 0; top.forEach(function(v){s+=v}); var sharp = s / top.length;
+      ok({mean: Math.round(mean), sharp: Math.round(sharp)});
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); ok(null); };
+    img.src = url;
+  });
+}
+
+  function verdict(q){ if (!q) return ''; if (q.mean < 75) return 'dark'; if (q.sharp < 45) return 'blur'; return ''; }
+  function draw(){
+    grid.innerHTML = '';
+    list.forEach(function(f, i){
+      var d = document.createElement('div'); d.className = 'ph-th';
+      if (/^image\//.test(f.type)) { var im = document.createElement('img'); im.alt = (i + 1) + '번째 사진'; im.src = URL.createObjectURL(f); im.onload = function(){ URL.revokeObjectURL(im.src); }; d.appendChild(im); }
+      else { d.classList.add('doc'); d.textContent = 'PDF'; }
+      var n = document.createElement('span'); n.className = 'no'; n.textContent = i + 1; d.appendChild(n);
+      if (f._v) { d.classList.add('warn'); var w = document.createElement('span'); w.className = 'wb'; w.textContent = f._v === 'dark' ? '어두워요' : '흐려요'; d.appendChild(w); }
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', (i + 1) + '번째 사진 빼기'); x.innerHTML = '&times;';
+      x.onclick = function(){ list.splice(i, 1); draw(); }; d.appendChild(x);
+      grid.appendChild(d);
+    });
+    grid.hidden = !list.length; cnt.hidden = !list.length;
+    cnt.textContent = '사진 ' + list.length + '장' + (list.length >= MAXN ? ' (최대예요)' : ' · 더 있으면 계속 찍거나 올려 주세요');
+    document.getElementById('ph-shot-t').textContent = list.length ? '한 장 더 찍기' : '촬영하기';
+    document.getElementById('ph-shot-s').textContent = list.length ? '계속 찍어서 추가돼요' : '카메라로 바로 찍기';
+    if (list.length) er.hidden = true;
+    var bad = []; list.forEach(function(f, i){ if (f._v) bad.push(i + 1); });
+    var qw = document.getElementById('ph-q');
+    qw.hidden = !bad.length;
+    if (bad.length) qw.innerHTML = '<b>' + bad.join(', ') + '번 사진이 ' + (bad.length > 1 ? '흐리거나 어두워요.' : (list[bad[0]-1]._v === 'dark' ? '어두워요.' : '흐려요.')) + '</b><span>글자가 또렷하게 보이도록 밝은 곳에서 다시 찍어 주시면 보험사 서류 보완 요청이 줄어요. 그대로 보내셔도 돼요.</span>';
+  }
+  function add(inp){
+    Array.prototype.forEach.call(inp.files, function(f){
+      if (list.length >= MAXN) return;
+      list.push(f);
+      photoQuality(f).then(function(q){ f._v = verdict(q); if (f._v) draw(); });
+    });
+    inp.value = ''; draw();
+  }
+  document.getElementById('ph-pick').addEventListener('change', function(){ add(this); });
+  document.getElementById('ph-shot').addEventListener('change', function(){ add(this); });
+  var rr = document.getElementById('ct_rrn');
+  rr.addEventListener('input', function(){ var d = rr.value.replace(/[^0-9]/g,'').slice(0,13); rr.value = d.length > 6 ? d.slice(0,6) + '-' + d.slice(6) : d; });
+  ['ct_name','ct_rrn'].forEach(function(id){ document.getElementById(id).addEventListener('input', function(){ if (!ctBad() && /계약자/.test(er.textContent)) er.hidden = true; }); });
+  function ctBad(){
+    var nm = document.getElementById('ct_name').value.trim(), d = rr.value.replace(/[^0-9]/g,'');
+    if (!nm && !d) return '';
+    if (!nm) return '계약자 이름을 넣어 주세요.';
+    if (d.length !== 13) return '계약자 주민등록번호 13자리를 확인해 주세요.';
+    return '';
+  }
+  form._check = function(){
+    var cb = ctBad();
+    if (cb) { er.textContent = cb; er.hidden = false; var d = document.getElementById('ctr'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); return false; }
+    if (list.length) return true;
+    er.textContent = '서류 사진을 한 장 이상 올리거나 찍어 주세요.'; er.hidden = false;
+    document.getElementById('photos').scrollIntoView({behavior:'smooth', block:'start'});
+    return false;
+  };
+})();
+</script>
+<script src="/static/send.js?v={{ v }}" defer></script>
+{% endblock %}

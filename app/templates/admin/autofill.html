@@ -1,0 +1,49 @@
+{% extends "base_a.html" %}
+{% block title %}증권으로 자동 입력{% endblock %}
+{% block body %}
+<div style="display:flex;flex-direction:column;gap:6px"><h1>보장분석 엑셀로 자동 입력</h1><p class="muted" style="margin:0;font-size:15px">보장분석 엑셀(.xlsx)을 올리면 담보별 금액, 가입 보험, 실손 가입일을 읽어서 채워요. 확인한 항목만 저장됩니다.</p></div>
+{% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+{% if not ai_on %}<p class="muted" style="margin:0;font-size:13px">증권 PDF·사진은 AI 키가 있어야 읽을 수 있어요. 엑셀은 AI 없이 바로 읽어요.</p>{% endif %}
+{% if found is none %}
+<form method="post" action="/admin/autofill" enctype="multipart/form-data" class="cols" onsubmit="var b=this.querySelector('[type=submit]');b.disabled=true;b.textContent='읽는 중이에요…'">
+  <section class="narrow"><div class="box">
+    <h2>고객 선택</h2>
+    <label for="cid" class="sr">고객</label>
+    <select id="cid" name="cid" class="ain" style="height:46px" required onchange="document.getElementById('nb').style.display=this.value==='new'?'flex':'none'"><option value="">고객 선택</option><option value="new">새 고객 (이름은 엑셀에서 읽기)</option>{% for cu in customers %}<option value="{{ cu.id }}" {{ 'selected' if cu.id==cid }}>{{ cu.name }} ({{ cu.birth }})</option>{% endfor %}</select>
+    <div class="af" id="nb" style="display:none"><label for="birth">새 고객 생년월일 8자리</label><input id="birth" name="birth" inputmode="numeric" maxlength="8" placeholder="19960401"><small>고객이 앱에 로그인할 때 쓰여요.</small></div>
+  </div></section>
+  <section class="wide"><div class="box">
+    <h2>서류 올리기</h2>
+    <label class="drop" for="files"><span style="font-size:15px;font-weight:600">눌러서 파일 선택 (여러 개 가능)</span><span class="muted" style="font-size:13px" id="fl">보장분석 엑셀(.xlsx){% if ai_on %}, 증권 PDF·사진{% endif %}</span></label>
+    <input id="files" type="file" name="files" accept=".xlsx,.xlsm{% if ai_on %},image/*,application/pdf{% endif %}" multiple required class="sr" onchange="document.getElementById('fl').textContent=[...this.files].map(f=>f.name).join(', ')">
+    <button class="abtn" type="submit" style="align-self:flex-end">읽기</button>
+  </div></section>
+</form>
+{% else %}
+<form method="post" action="/admin/autofill/apply/{{ tok }}" class="panel" style="display:flex;flex-direction:column">
+  <input type="hidden" name="cid" value="{{ cid }}">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:18px">
+    <h2 style="font-size:18px;font-weight:600">AI가 읽은 내용 확인</h2>
+    <span class="muted" style="font-size:13px">{{ fnames|join(', ') }} · {{ found|length }}개 항목, {{ found|selectattr('uncertain')|list|length }}개는 확인이 필요해요</span>
+  </div>
+  {% if not found %}<p class="muted" style="padding:0 18px 18px;margin:0">읽어낸 항목이 없어요. 글자가 잘 보이는 사진으로 다시 올려 주세요.</p>{% endif %}
+  <div class="scroll"><table class="tbl" style="min-width:640px">
+    <thead><tr><th style="padding-left:18px">넣기</th><th>묶음</th><th>항목</th><th>가입금액(만원)</th><th>보험사</th><th style="text-align:right;padding-right:18px">상태</th></tr></thead>
+    <tbody>
+    {% for r in found %}
+      <tr style="{{ 'background:#FFF8DD' if r.uncertain }}">
+        <td style="padding-left:18px"><input type="checkbox" name="use" value="{{ loop.index0 }}" checked aria-label="{{ r.item }} 넣기" style="width:18px;height:18px;accent-color:#14264B"></td>
+        <td class="muted" style="font-size:13px">{{ r.grp }}</td><th scope="row">{{ r.item }}</th>
+        <td><input class="ain" name="amt{{ loop.index0 }}" value="{{ r.amount }}" aria-label="{{ r.item }} 금액" style="width:110px;text-align:right"></td>
+        <td><select class="ain" name="ins{{ loop.index0 }}" aria-label="{{ r.item }} 보험사">{% for n in insurers %}<option {{ 'selected' if n==r.insurer }}>{{ n }}</option>{% endfor %}<option {{ 'selected' if r.insurer not in insurers }} value="{{ r.insurer }}">{{ r.insurer or '선택' }}</option></select></td>
+        <td style="text-align:right;padding-right:18px">{% if r.uncertain %}<span class="pill 부족">확인 필요</span>{% else %}<span class="muted" style="font-size:13px">읽음</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-top:1.5px solid #14264B">
+    <span class="muted" style="font-size:13px;line-height:1.5;max-width:460px">노랗게 표시된 줄은 글자가 흐리거나 담보 이름이 애매한 항목이에요. 원본과 비교해 주세요. 같은 항목이 이미 있으면 금액을 덮어써요.</span>
+    <div class="btns"><a class="abtn ghost" href="/admin/autofill?cid={{ cid }}">다시 올리기</a><button class="abtn" type="submit">선택한 항목 보장에 넣기</button></div>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

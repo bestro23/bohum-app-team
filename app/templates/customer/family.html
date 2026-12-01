@@ -1,0 +1,47 @@
+{% extends "base_m.html" %}{% from "icons.html" import back %}
+{% block title %}가족 보험 확인하기{% endblock %}
+{% block body %}
+<div class="top"><a class="back" href="/report" aria-label="홈으로 돌아가기">{{ back() }}</a><h1>가족 보험 확인하기</h1></div>
+<div style="background:#14264B;color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px">
+  <span style="font-size:15px;font-weight:600">가족 보장도 함께 분석해 드려요</span>
+  <p style="margin:0;font-size:13px;line-height:1.6;color:#C9D3E6">가족 이름과 주민번호를 보내 주시면 {{ advisor.name }} {{ advisor.title }}이 보장을 확인하고 연락드릴게요.</p>
+</div>
+{% if err %}<div class="err" role="alert">{{ err }}</div>{% endif %}
+<form method="post" action="/family" id="ff" style="display:flex;flex-direction:column;gap:18px" autocomplete="off">
+  <section class="card pad sec">
+    <h2 style="font-size:16px;font-weight:600;margin:0">어떤 가족이세요</h2>
+    <div class="chips">
+      {% for r in rels %}<div><input type="radio" name="relation" id="r{{ loop.index }}" value="{{ r }}" {{ 'checked' if f.relation==r }} required><label for="r{{ loop.index }}">{{ r }}</label></div>{% endfor %}
+    </div>
+  </section>
+  <section class="card pad sec">
+    <h2 style="font-size:16px;font-weight:600;margin:0">가족 정보</h2>
+    <div class="f"><label for="fname">이름</label><input id="fname" name="name" value="{{ f.name or '' }}" placeholder="예) 김영희" required maxlength="20"></div>
+    <div class="f"><label for="rrn1">주민등록번호</label>
+      <div style="display:flex;align-items:center;gap:8px">
+        <input id="rrn1" name="rrn1" value="{{ f.rrn1 or '' }}" inputmode="numeric" maxlength="6" placeholder="앞 6자리" required style="flex:1;min-width:0;letter-spacing:2px" aria-label="주민번호 앞 6자리">
+        <span aria-hidden="true" style="color:#8A96B3">-</span>
+        <input id="rrn2" name="rrn2" type="password" inputmode="numeric" maxlength="7" placeholder="뒤 7자리" required style="flex:1;min-width:0;letter-spacing:4px" aria-label="주민번호 뒤 7자리">
+      </div>
+    </div>
+  </section>
+  <section class="card pad" style="display:flex;flex-direction:column;gap:12px">
+    <label style="display:flex;gap:12px;align-items:flex-start;cursor:pointer">
+      <input type="checkbox" name="consent" value="1" id="consent" class="dg-box" style="margin-top:2px">
+      <span style="font-size:15px;font-weight:600;line-height:1.5">가족 본인에게 보장분석 목적으로 이름·주민번호를 담당자에게 전달하는 것에 동의를 받았어요</span>
+    </label>
+    <ul class="muted" style="margin:0;padding:12px 14px 12px 30px;background:#F3F5F9;border-radius:12px;font-size:12.5px;line-height:1.7">
+      <li>목적: 가족 보장분석과 보험 상담</li>
+      <li>받는 사람: {{ advisor.name }} {{ advisor.title }}</li>
+      <li>보관: 암호화해서 보관하고, 3개월이 지나면 자동으로 지워요</li>
+    </ul>
+  </section>
+  <button class="btn" type="submit" id="go" disabled>확인</button>
+</form>
+<script>
+var cb=document.getElementById('consent'),go=document.getElementById('go');
+cb.addEventListener('change',function(){go.disabled=!cb.checked;});go.disabled=!cb.checked;
+['rrn1','rrn2'].forEach(function(id){var i=document.getElementById(id);i.addEventListener('input',function(){i.value=i.value.replace(/[^0-9]/g,'');if(id==='rrn1'&&i.value.length===6)document.getElementById('rrn2').focus();});});
+document.getElementById('ff').addEventListener('submit',function(){go.disabled=true;go.textContent='보내는 중이에요…';});
+</script>
+{% endblock %}

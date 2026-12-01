@@ -1,0 +1,55 @@
+{% extends "base_m.html" %}{% from "icons.html" import phone, chev, mark %}
+{% block title %}보장분석 리포트{% endblock %}
+{% block body %}
+<header class="rp-bar"><a href="/report"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>홈</a><span>보장분석 리포트</span></header>
+<div class="doc"><div class="b1"><div class="b2">
+  <div class="head">
+    <span class="muted" style="font-size:12px">{{ advisor.company }} · 담당 {{ advisor.name }} {{ advisor.title }}</span>
+    <h1>보장분석 리포트</h1>
+    <span style="font-size:14px">{{ c.name }} 님 · {{ (c.updated_at or '')[:10]|replace('-','.') }} 기준</span>
+  </div>
+  <div class="tri">
+    <div><b style="color:#14264B">{{ counts['충분'] }}</b><span>충분</span></div>
+    <div><b style="color:#B4500F">{{ counts['부족'] }}</b><span>부족</span></div>
+    <div><b style="color:#5A6478">{{ counts['없음'] }}</b><span>없음</span></div>
+  </div>
+  {% if groups %}
+  <table class="cov">
+    <thead><tr><th scope="col" style="text-align:left;padding-left:12px">담보</th><th scope="col" style="text-align:right">가입</th><th scope="col" style="text-align:right">권장</th><th scope="col" style="text-align:right;padding-right:12px">판정</th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr class="g"><th colspan="4" scope="colgroup">{{ g.name }}</th></tr>
+      {% for r in g.rows %}
+      <tr class="{{ 'lack' if r.verdict != '충분' }}"><th scope="row" style="text-align:left;padding-left:12px">{{ r.item }}{% if r.split %}<div style="font-size:11px;font-weight:400;color:#5A6478;margin-top:2px;line-height:1.4">{{ r.split }}</div>{% endif %}</th><td class="n">{{ r.amount_txt }}</td><td class="n muted">{{ r.rec_txt }}</td><td style="padding-right:12px"><span class="v {{ r.verdict }}">{{ mark(r.verdict) }}{{ r.verdict }}</span></td></tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted" style="padding:18px;margin:0;text-align:center">담당자가 보장 내용을 정리하는 중이에요.</p>{% endif %}
+  {% if prem_total %}
+  <details class="prem">
+    <summary><span class="pl">매달 내는 보험료</span><b class="serif">{{ "{:,}".format(prem_total) }}원</b><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></summary>
+    <div class="pb">
+    {% for g in prem_by %}
+      <div class="pg"><div class="ph"><span>{{ g.insurer }}</span><b>{{ "{:,}".format(g.total) }}원</b></div>
+      {% if g['items']|length > 1 %}{% for it in g['items'] %}<div class="pi"><span>{{ it.product }}</span><span>{{ "{:,}".format(it.premium) }}원</span></div>{% endfor %}
+      {% else %}<div class="pi"><span>{{ g['items'][0].product }}</span></div>{% endif %}</div>
+    {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+  {% if extras %}
+  <details class="more">
+    <summary>기타 보장 {{ extras|length }}개 보기</summary>
+    <table class="cov"><tbody>
+    {% for r in extras %}<tr><th scope="row" style="text-align:left;padding-left:12px">{{ r.item }}{% if r.split %}<div style="font-size:11px;font-weight:400;color:#5A6478;margin-top:2px">{{ r.split }}</div>{% endif %}</th><td class="n" style="padding-right:12px">{{ r.amount_txt }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  {% endif %}
+  {% if c.note %}<p class="opinion">담당자 의견: {{ c.note }}</p>{% endif %}
+</div></div></div>
+
+
+<a class="linkcard" href="/detail"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:16px;font-weight:600;color:#14264B">상세보기</span><span class="muted lc-sub">사고·골절·암·수술·입원 때 받는 금액</span></div>{{ chev() }}</a>
+<a class="btn ghost" href="/report">홈으로</a>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base_a.html" %}
+{% block title %}가족 확인 요청{% endblock %}
+{% block body %}
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>가족 확인 요청</h1><p class="muted" style="margin:0;font-size:15px">고객이 앱에서 보낸 가족 보장확인 요청이에요. 요청은 3개월이 지나면 자동으로 지워지고, 고객으로 등록하면 요청에 있던 주민번호는 바로 지워요. 직접 처리했다면 완료에 체크하세요.</p></div></div>
+<section class="panel"><div class="scroll">
+<table class="tbl" style="min-width:960px">
+  <thead><tr><th>요청일</th><th>요청한 고객</th><th>관계</th><th>가족 이름</th><th>주민번호</th><th>동의 체크</th><th>완료</th><th><span class="sr">처리</span></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="{{ 'done' if r.status=='done' }}">
+    <td class="muted" style="font-size:14px">{{ r.created_at[2:16] }}</td>
+    <td>{% if r.customer_id %}<a href="/admin/customer/{{ r.customer_id }}" style="font-weight:600;text-decoration:none">{{ r.requester }}</a>{% else %}{{ r.requester }}{% endif %}</td>
+    <td>{{ r.relation }}</td>
+    <td style="font-weight:600">{{ r.name }}</td>
+    <td style="font-size:14px;letter-spacing:1px">{% if r.rrn_enc %}<span>{{ r.rrn_mask }}</span> <button type="button" class="abtn ghost" style="height:32px;font-size:13px;margin-left:6px" onclick="showRrn(this,{{ r.id }})">보기</button>{% else %}<span class="muted">삭제됨</span>{% endif %}</td>
+    <td class="muted" style="font-size:14px">{{ r.consent_at[5:16] }}</td>
+    <td><label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="dg-box" {{ 'checked' if r.status=='done' }} onchange="setDone(this,{{ r.id }})" aria-label="{{ r.name }} 완료"><span class="st" style="font-size:13px;font-weight:600;color:{{ '#14264B' if r.status=='done' else '#B4500F' }}">{{ '완료' if r.status=='done' else '새 요청' }}</span></label>
+      {% if r.done_customer_id %}<a href="/admin/customer/{{ r.done_customer_id }}" style="font-size:12px">등록한 고객 보기</a>{% endif %}</td>
+    <td style="text-align:right;white-space:nowrap">
+      {% if r.rrn_enc and not r.done_customer_id %}<form method="post" action="/admin/family/{{ r.id }}/register" style="display:inline"><button class="abtn" style="height:36px;font-size:14px">고객으로 등록</button></form>{% endif %}
+      <form method="post" action="/admin/family/{{ r.id }}/delete" style="display:inline" onsubmit="return confirm('이 요청을 삭제할까요?')"><button class="abtn ghost" style="height:36px;font-size:14px">삭제</button></form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" style="padding:40px;text-align:center" class="muted">아직 요청이 없어요. 고객이 보장리포트 맨 아래 "가족 보험 확인하기"로 보내면 여기에 보여요.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></section>
+<style>tr.done td{color:#8A96B3}tr.done td b,tr.done td[style*="font-weight:600"]{text-decoration:line-through}</style>
+<script>
+function setDone(cb,id){var b=new URLSearchParams();b.set('done',cb.checked?'1':'0');
+  fetch('/admin/family/'+id+'/done',{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){
+    var tr=cb.closest('tr'),st=tr.querySelector('.st');tr.classList.toggle('done',cb.checked);
+    st.textContent=cb.checked?'완료':'새 요청';st.style.color=cb.checked?'#14264B':'#B4500F';
+    var bd=document.querySelector('a[href="/admin/family"] .nb');if(bd){if(j.new){bd.textContent=j.new}else{bd.remove()}}
+  }).catch(function(){cb.checked=!cb.checked;alert('저장하지 못했어요. 다시 시도해 주세요.');});}
+function showRrn(b,id){fetch('/admin/family/'+id+'/rrn').then(function(r){return r.json()}).then(function(j){b.previousElementSibling.textContent=j.rrn||'없음';b.remove();});}</script>
+{% endblock %}

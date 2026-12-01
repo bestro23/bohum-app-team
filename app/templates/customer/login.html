@@ -1,0 +1,27 @@
+{% extends "base_m.html" %}{% from "icons.html" import shield %}
+{% block title %}회원 확인{% endblock %}
+{% block body %}
+<div class="member">
+  <div class="deco">{{ shield() }}</div>
+  <span class="t1">{{ advisor.company }}</span>
+  <span class="t2">보장관리 회원증</span>
+  <div class="foot">
+    <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#C9D3E6">담당</span><span style="font-size:16px;font-weight:600">{{ advisor.name }} {{ advisor.title }}</span></div>
+    <span style="font-size:14px;letter-spacing:1px;color:#C9D3E6">{{ advisor.phone }}</span>
+  </div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+  <h1 class="serif" style="font-size:26px;color:#14264B">회원 확인</h1>
+  <p style="margin:0;font-size:15px" class="muted">이름과 생년월일로 내 보장을 열어요.</p>
+</div>
+{% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/login" style="display:flex;flex-direction:column;gap:10px">
+  <div class="fields">
+    <div class="row"><label for="name">이름</label><input id="name" name="name" autocomplete="name" placeholder="홍길동" value="{{ name or '' }}" required></div>
+    <div class="row"><label for="birth">생년월일</label><input id="birth" name="birth" inputmode="numeric" placeholder="19850314" maxlength="8" pattern="[0-9]{8}" value="{{ birth or '' }}" required style="letter-spacing:2px"></div>
+    {% if ask4 %}<div class="row"><label for="last4" style="width:auto">휴대폰 뒤 4자리</label><input id="last4" name="last4" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" required autofocus style="letter-spacing:4px"></div>{% endif %}
+  </div>
+  <button class="btn" type="submit" style="margin-top:8px">내 보장 열기</button>
+</form>
+<p class="muted" style="margin:auto 0 0;font-size:13px;line-height:1.6;text-align:center">처음이시면 담당자가 정보를 먼저 등록해 드려야 열 수 있어요.<br><a href="tel:{{ advisor.phone|replace('-','') }}">{{ advisor.name }} {{ advisor.title }}에게 전화하기</a></p>
+{% endblock %}
