@@ -1,28 +1,26 @@
 {% extends "base_m.html" %}{% from "icons.html" import phone %}
 {% block title %}내 보험{% endblock %}
 {% block body %}
-<header class="hello">
-  <div class="who">
-    <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5C518" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg></span>
-    <span class="nm"><b>{{ c.name }}</b> 님</span>
-  </div>
-  <a class="out" href="/logout">나가기</a>
+<div class="hm rise">
+<header class="h2-top">
+  <span class="h2-brand"><img src="/static/jk-logo.svg" alt="JK 로고"><span>JK FINANCIAL PARTNERS</span></span>
+  <a class="h2-out" href="/logout">나가기</a>
 </header>
-<div class="hm">
-<a class="hm-rep" href="/report/full">
+<p class="h2-name">{{ c.name }} <small>님</small></p>
+<a class="h2-rep" href="/report/full">
   <div class="t"><h1>보장분석 리포트</h1>{% if c.updated_at %}<span>{{ c.updated_at[:10]|replace('-','.') }} 기준</span>{% endif %}</div>
-  {% if groups %}<div class="tri3"><div><b>{{ counts['충분'] }}</b><span>충분</span></div><div><b class="y">{{ counts['부족'] }}</b><span>부족</span></div><div><b class="g">{{ counts['없음'] }}</b><span>없음</span></div></div>
+  {% if groups %}<div class="h2-tri"><div><b>{{ counts['충분'] }}</b><span>충분</span></div><div class="y"><b>{{ counts['부족'] }}</b><span>부족</span></div><div class="g"><b>{{ counts['없음'] }}</b><span>없음</span></div></div>
   {% else %}<p class="wait">담당자가 보장 내용을 정리하는 중이에요.</p>{% endif %}
-  <div class="ft"><span>{% if prem_total %}매달 보험료 <b>{{ "{:,}".format(prem_total) }}원</b>{% else %}담당 {{ advisor.name }} {{ advisor.title }}{% endif %}</span><span class="go">리포트 열기<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span></div>
+  <div class="ft"><span>{% if prem_total %}매달 보험료 <b>{{ "{:,}".format(prem_total) }}</b>원{% else %}담당 {{ advisor.name }} {{ advisor.title }}{% endif %}</span><span class="go">리포트 열기 ›</span></div>
 </a>
-<a class="hm-claim" href="/claim"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12" r="3.4"/></svg></span><span class="tx"><b>보험금 청구하기</b><small>서류 사진만 찍어서 바로 보내요</small></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
-<nav class="hm-grid" aria-label="주요 기능">
-  <a href="/docs-guide"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg></span><span>청구서류<br>확인하기</span></a>
-  <a href="/claims"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span><span>내 청구<br>내역</span>{% if claim_open %}<span class="nb" aria-label="진행 중 {{ claim_open }}건">{{ claim_open }}</span>{% endif %}</a>
-  <a href="#" id="calls"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></span><span>보험사<br>바로 전화</span></a>
-  <a href="/detail"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span>상세 보장<br>받는 금액</span></a>
-  <a href="/family"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M2.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5M14 19c.4-2.4 1.7-3.8 3.5-3.8s3.1 1.4 3.5 3.8"/></svg></span><span>가족 보험<br>확인</span></a>
-  <a href="#" id="share"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4M8.2 13.2l7.6 4"/></svg></span><span>지인에게<br>소개하기</span></a>
+<a class="h2-claim" href="/claim"><span><b>보험금 청구하기</b><small>서류 사진만 찍어서 바로 보내요</small></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<nav class="h2-grid" aria-label="주요 기능">
+  <a href="/docs-guide"><span class="md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg></span>청구서류<br>확인하기</a>
+  <a href="/claims"><span class="md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>{% if claim_open %}<span class="bdg nb" aria-label="진행 중 {{ claim_open }}건">{{ claim_open }}</span>{% endif %}</span>내 청구<br>내역</a>
+  <a href="/benefits" class="vip"><span class="md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19V5.5h-19zM12 5.5v15M12 5.5C10 2 6.5 2.5 7 4.6 7.4 6 12 5.5 12 5.5zM12 5.5c2-3.5 5.5-3 5-.9-.4 1.4-5 .9-5 .9"/></svg></span>고객<br>혜택</a>
+  <a href="/detail"><span class="md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>상세 보장<br>받는 금액</a>
+  <a href="/family"><span class="md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M2.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5M14 19c.4-2.4 1.7-3.8 3.5-3.8s3.1 1.4 3.5 3.8"/></svg></span>가족 보험<br>확인</a>
+  <a href="#" id="share"><span class="md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4M8.2 13.2l7.6 4"/></svg></span>지인에게<br>소개하기</a>
 </nav>
 {% if banners %}<div class="adslide{{ ' multi' if banners|length > 1 }}" id="adslide" aria-roledescription="carousel" aria-label="안내 배너">
 <div class="ad-track" id="adtrack">{% for bn in banners %}{% set bimg %}<img src="/banner/img/{{ bn.file }}" alt="{{ bn.alt or '안내 배너' }}" width="{{ bn.w or 1080 }}" height="{{ bn.h or 360 }}"{% if not loop.first %} loading="lazy"{% endif %}>{% endset %}
@@ -49,6 +47,15 @@
   timer=setInterval(function(){ if(document.hidden||Date.now()-hold<6000) return; go((idx()+1)%n); },4500);
 })();
 </script>{% endif %}
+{% if pols %}<section class="h2-ins" aria-labelledby="ins-h">
+  <div class="t"><h2 id="ins-h">보험사 바로 전화</h2><span>가입한 보험 {{ pols|length }}건</span></div>
+  <ul>{% for p in pols %}<li>
+    <div class="nm"><b>{{ p.insurer }}{% if p.phone %}<small>{{ p.phone }}</small>{% endif %}</b><span>{{ p.product or '상품명 확인 중' }}</span></div>
+    {% if p.premium %}<div class="pr"><small>월 보험료</small><b>{{ p.premium }}<i>원</i></b></div>{% endif %}
+    {% if p.phone %}<a class="call" href="tel:{{ p.phone|replace('-','') }}" aria-label="{{ p.insurer }} 고객센터 {{ p.phone }} 전화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg></a>{% else %}<span class="call off" title="번호 없음" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg></span>{% endif %}
+  </li>{% endfor %}</ul>
+  {% if prem_total %}<div class="sum"><span>매달 합계</span><span><b>{{ "{:,}".format(prem_total) }}</b>원</span></div>{% endif %}
+</section>{% endif %}
 {% if waits %}<section class="hm-wait" aria-labelledby="hw-h">
   <h2 id="hw-h">보장 시작 안내</h2>
   {% for w in waits %}<article class="hw">
@@ -70,12 +77,11 @@
   </div>
   <script src="/static/push.js?v={{ v }}" defer></script>
 </section>{% endif %}
-<div class="hm-me"><span class="av" aria-hidden="true">{{ advisor.name[:1] }}</span><div class="tx"><b>{{ advisor.name }} {{ advisor.title }}</b><small>담당자 · {{ advisor.phone }}</small></div>
-  {% set d = advisor.phone|replace('-','')|replace(' ','') %}{% if d %}<a href="sms:{{ d }}" aria-label="담당자에게 문자"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></a><a class="call" href="tel:{{ d }}" aria-label="담당자에게 전화"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></a>{% endif %}</div>
+<div class="h2-me"><span class="av" aria-hidden="true">{{ advisor.name[:1] }}</span><div class="tx"><b>{{ advisor.name }} {{ advisor.title }}</b><small>담당자 · {{ advisor.phone }}</small></div>
+  {% set d = advisor.phone|replace('-','')|replace(' ','') %}{% if d %}<a href="sms:{{ d }}" aria-label="담당자에게 문자"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></a><a class="call" href="tel:{{ d }}" aria-label="담당자에게 전화"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg></a>{% endif %}</div>
 <a class="hm-install" href="#" id="install" hidden>홈 화면에 추가하기 · 다음부터 앱처럼 바로 열려요</a>
 </div>
 
-<template id="calls-t">{% if pols %}<ul class="hm-calls">{% for p in pols %}<li><div><b>{{ p.insurer }}</b><small>{{ p.product }}</small></div>{% if p.phone %}<a href="tel:{{ p.phone|replace('-','') }}" aria-label="{{ p.insurer }} 고객센터 {{ p.phone }} 전화">{{ phone() }}<span>{{ p.phone }}</span></a>{% else %}<em>번호 없음</em>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">아직 등록된 보험이 없어요. 담당자에게 물어봐 주세요.</p>{% endif %}</template>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
   <div class="sheet-in">
     <h2 id="sheet-t"></h2>
@@ -89,8 +95,6 @@
   function open(t,html){document.getElementById('sheet-t').textContent=t;document.getElementById('sheet-b').innerHTML=html;sheet.hidden=false;document.getElementById('sheet-x').focus();}
   document.getElementById('sheet-x').onclick=function(){sheet.hidden=true;};
   sheet.addEventListener('click',function(e){if(e.target===sheet)sheet.hidden=true;});
-  /* 보험사 바로 전화 */
-  document.getElementById('calls').onclick=function(e){e.preventDefault();open('가입한 보험사에 바로 전화',document.getElementById('calls-t').innerHTML);};
   /* 지인 소개 */
   var msg={{ ('제 보험 관리해 주시는 담당자님 소개해요!\n\n보험 정리부터 보험금 청구까지\n꼼꼼하게 챙겨 주셔서 정말 편해요.\n\n보험 점검이나 청구할 일 있으면\n한번 연락해 보세요 😊\n\n' ~ ((advisor.company ~ ' ') if advisor.company else '') ~ advisor.name ~ ' ' ~ advisor.title ~ '\n📞 ' ~ advisor.phone)|tojson }};
   document.getElementById('share').onclick=function(e){e.preventDefault();

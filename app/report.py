@@ -126,7 +126,7 @@ def pay_end(policy, birth=""):
 def pay_info(policy, birth="", today=None):
     """가입일·납기 → '2041.04까지 납입 · 15년 남음' / '납입 완료' / 납기 문구 그대로"""
     import datetime as _dt
-    today = today or _dt.date.today()
+    today = today or today_kst()
     term = (policy.get("term") or "").strip()
     if not term:
         return ""
@@ -151,7 +151,7 @@ def _add_months(d, n):
 def ins_age(birth, today=None):
     """보험나이: 만 나이에서 6개월이 지나면 한 살 올림"""
     import datetime as _dt
-    today = today or _dt.date.today()
+    today = today or today_kst()
     b = "".join(ch for ch in (birth or "") if ch.isdigit())
     if len(b) != 8:
         return None
@@ -164,7 +164,7 @@ def ins_age(birth, today=None):
 def next_sangryeong(birth, today=None):
     """다음 상령일(보험나이가 바뀌는 날)과 그때 나이. (날짜, 지금 나이, 바뀔 나이)"""
     import datetime as _dt
-    today = today or _dt.date.today()
+    today = today or today_kst()
     b = "".join(ch for ch in (birth or "") if ch.isdigit())
     if len(b) != 8:
         return None
@@ -176,9 +176,18 @@ def next_sangryeong(birth, today=None):
     return None
 
 
+def today_kst():
+    """서버 시계가 한국 시간이 아니어도 한국 날짜로 (자정~오전 9시에 하루 어긋나지 않게)"""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    return _dt.datetime.now(ZoneInfo("Asia/Seoul")).date()
+
+
 # ---------- 면책·감액 ----------
 _HEALTH = re.compile(r"건강|암|종합|어린이|자녀|태아|뇌|심장|심혈|ci|3대|간편|유병|통합|보장|질병|케어", re.I)
 _NOT = re.compile(r"실손|실비|의료비|운전자|자동차|화재보험|주택|연금|저축|여행|펫|반려|배상|강아지|고양이|puppy|cat&", re.I)
+_LIFE = re.compile(r"종신|정기보험|정기특약|변액|유니버셜|간병|상해보험|상해플랜")
+_HEALTH_STRONG = re.compile(r"건강|암|종합|어린이|자녀|태아|뇌|심장|ci|3대|간편|유병|질병", re.I)
 _DENTAL = re.compile(r"치아|덴탈|dental|덴티|임플란트", re.I)
 _MJ_ITEMS = (("암 진단비", "암"), ("뇌혈관 진단비", "뇌"), ("심혈관 진단비", "심장"))
 
@@ -198,7 +207,12 @@ def wait_auto(policy, coverages):
            if any(c["item"] == item and (to_num(c.get("amount")) or 0) > 0 and
                   (c.get("insurer") == ins or any(x.get("insurer") == ins for x in (c.get("parts") or [])))
                   for c in coverages)]
+    # 종신·정기·변액·간병·상해보험은 보통 감액이 없음 (이 보험사에 암·뇌·심장 진단비가 잡혀 있으면 건강 특약으로 봄)
+    if not has and _LIFE.search(prod) and not _HEALTH_STRONG.search(prod):
+        return {"kind": "none", "mj": 0, "gm": 0, "gr": 50, "what": ""}
     if has or _HEALTH.search(prod):
+        if not has:      # 보장 내용이 아직 없으면 상품명으로 면책 대상 짐작 (암보험 → 암 진단비)
+            has = [short for short, pat in (("암", "암"), ("뇌", "뇌"), ("심장", "심장|심혈")) if re.search(pat, prod)]
         return {"kind": "health", "mj": 90, "gm": 12, "gr": 50, "what": "·".join(has or [s for _, s in _MJ_ITEMS]) + " 진단비"}
     return {"kind": "other", "mj": 0, "gm": 12, "gr": 50, "what": ""}
 
@@ -241,7 +255,7 @@ def wait_info(policy, coverages, today=None):
     """면책·감액 상태. 다 끝났거나 해당 없으면 None.
     면책: 가입일 + N일 되는 날부터 보장. 감액: 가입일 + N개월 되는 날부터 100%."""
     import datetime as _dt
-    today = today or _dt.date.today()
+    today = today or today_kst()
     if str(policy.get("wait_off") or "") == "1":     # 관리자가 '표시 안 함'
         return None
     auto = wait_auto(policy, coverages)
@@ -277,7 +291,7 @@ def silson_rejoin(silson_date, today=None):
     """실손 가입일 → 재가입 주기와 다음·지난 재가입일.
     1세대·2013년 3월 이전 2세대: 재가입 없음(None). 2013.4~2021.6(2세대 후기·3세대): 15년. 2021.7~(4·5세대): 5년."""
     import datetime as _dt
-    today = today or _dt.date.today()
+    today = today or today_kst()
     d = _join({"join_date": silson_date})
     if not d:
         return None

@@ -2,7 +2,7 @@
 {% block title %}청구서류 올리기{% endblock %}
 {% block body %}
 <div class="top"><a class="back" href="/report" aria-label="홈으로 돌아가기">{{ back() }}</a><h1>청구서류 올리기</h1></div>
-<div style="background:#14264B;color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px">
+<div style="background:#2B2418;color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px">
   {% if ai_on %}<span style="font-size:15px;font-weight:600">사진만 올리면 예상 금액을 알려드려요</span>
   <p style="margin:0;font-size:13px;line-height:1.6;color:#C9D3E6">AI가 서류를 읽고 {{ c.name }} 님 보험 기준으로 계산해요. 접수는 {{ advisor.name }} {{ advisor.title }}이 진행합니다.</p>
   {% else %}<span style="font-size:15px;font-weight:600">영수증 사진과 금액만 넣어 주세요</span>
@@ -51,7 +51,7 @@
     </div></div>
   </section>
   <details class="card sec amt ctr" id="ctr">
-    <summary><span><b>계약자가 달라요</b> <span class="tag">선택</span></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <summary><span><b>계약자가 달라요</b> <span class="tag">선택</span></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B2418" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
     <div class="amt-b">
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
         <div class="f"><label for="ct_name">계약자 이름</label><input id="ct_name" name="ct_name" maxlength="20" autocomplete="off" placeholder="예) 홍길동"></div>
@@ -62,7 +62,7 @@
     </div>
   </details>
   <details class="card sec amt"{% if err and '금액' in err %} open{% endif %}>
-    <summary><span><b>낸 금액 · 실손 계산</b> <span class="tag">선택</span><small>넣으면 실손으로 받을 금액을 미리 계산해 드려요. 비워도 청구할 수 있어요.</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <summary><span><b>낸 금액 · 실손 계산</b> <span class="tag">선택</span><small>넣으면 실손으로 받을 금액을 미리 계산해 드려요. 비워도 청구할 수 있어요.</small></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B2418" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
     <div class="amt-b">
     <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600">병원 종류</span>
       <div class="chips">{% for v, l in [("의원","동네 의원"),("병원","병원"),("종합병원","종합·대학병원")] %}<div><input type="radio" name="hospital_level" id="hl{{loop.index}}" value="{{ v }}" {{ 'checked' if loop.first }}><label for="hl{{loop.index}}" style="font-size:14px">{{ l }}</label></div>{% endfor %}</div></div>

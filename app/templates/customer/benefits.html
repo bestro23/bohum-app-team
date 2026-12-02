@@ -1,0 +1,55 @@
+{% extends "base_m.html" %}
+{% block title %}고객 혜택{% endblock %}
+{% block body %}
+{% set tel = advisor.phone|replace('-','')|replace(' ','') %}
+<div class="bn-top">
+  <a href="/report"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A6A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>홈으로</a>
+  <img src="/static/jk-logo.svg" alt="JK 로고">
+</div>
+<div class="bn-hero">
+  <span class="en" aria-hidden="true">Benefit</span>
+  <h1>고객님께 드리는 특별 혜택</h1>
+  <p>{{ advisor.company }} 협력 병원 우대 혜택이에요</p>
+</div>
+<nav class="bn-tabs" aria-label="혜택 바로가기"><a href="#checkup">건강검진</a><a href="#dental">치과</a><a href="#vaccine">가다실 9</a></nav>
+
+<section class="bn-card" id="checkup" aria-labelledby="bn1"><div class="bn-in">
+  <div class="bn-h"><span class="en" aria-hidden="true">Health Check</span><b id="bn1">건강검진 우대 혜택</b><span>편한 센터를 골라 신청하세요</span></div>
+  <div class="bn-row"><div class="pl"><b>강서</b><span>서울센트럴메디케어의원 · 마곡</span></div>
+    <div class="pv"><s>남 1,370,460원 · 여 1,482,460원</s><span class="bn-big"><span class="n">35</span><b>만원</b></span></div></div>
+  <div class="bn-row"><div class="pl"><b>광명</b><span>광명센터</span></div>
+    <div class="pv"><small class="red">실비 처리 가능</small><span class="bn-big"><span class="n">25</span><b>만원</b></span></div></div>
+  <p class="bn-note">두 곳 모두 <b>위·대장 내시경</b>과 복부 초음파가 들어 있어요.</p>
+  <dl>
+    <dt>강서</dt><dd>마곡중앙8로5길 11, 3층 · 발산역 1·9번 출구<br><small>평일 08:00~17:30 · 토 08:00~13:00</small></dd>
+    <dt>광명</dt><dd>위치와 예약은 연락 주시면 안내해 드려요</dd>
+  </dl>
+  <a class="btn" href="/p/checkup">검진 신청하기</a>
+  <span class="bn-fine">검진 상세 항목과 선택 검사는 신청 화면에서 골라요.</span>
+</div></section>
+
+<section class="bn-card" id="dental" aria-labelledby="bn2"><div class="bn-in">
+  <div class="bn-h"><span class="en" aria-hidden="true">Dental</span><b id="bn2">임플란트 특별 할인</b><span>올해도 효도선물 1위는 임플란트, 뿌리부터 튼튼하게</span></div>
+  <div class="bn-row"><div class="pl"><b>마곡</b><span>바른약속치과의원 마곡점</span></div>
+    <div class="pv"><small>비급여 치료</small><span class="bn-big"><span class="n">20</span><span class="p">%</span><b>할인</b></span></div></div>
+  <div class="bn-row"><div class="pl"><b>강남</b><span>강남 원치과</span></div>
+    <div class="pv"><div class="bn-two"><div><small>임플란트 1개</small><span><span class="n">50</span><b> 만원</b></span></div><div><small>2개 이상</small><span><span class="n">30</span><b> 만원</b></span></div></div></div></div>
+  <a class="bn-btn2" href="/p/dental">치과 할인 자세히 보기</a>
+</div></section>
+
+<section class="bn-card" id="vaccine" aria-labelledby="bn3"><div class="bn-in">
+  <div class="bn-h"><span class="en" aria-hidden="true">Vaccine</span><b id="bn3">가다실 9 접종 할인</b><span>바른메디내과의원 · 선착순 할인</span></div>
+  <div class="bn-price"><div class="l"><span>1회 접종</span><s>230,000원</s></div><span class="bn-big"><span class="n" style="font-size:44px">170,000</span><b>원</b></span></div>
+  <div class="bn-stat"><span class="n">96.7<small>%</small></span><b>HPV 백신으로 최대 96.7%<br>암* 예방을 할 수 있어요</b></div>
+  <div class="bn-facts">
+    <span><b>남녀 모두</b><br><small>접종 가능한 백신</small></span>
+    <span><b>9가 HPV 백신</b><br><small>9가지 유형 대상</small></span>
+    <span><b>HPV 관련 질환</b><br><small>예방 효과</small></span>
+    <span><b>10년 추적 연구</b><br><small>면역원성·예방 효과 확인</small></span>
+  </div>
+  {% if tel %}<a class="bn-btn2" href="tel:{{ tel }}">접종 문의하기</a>{% endif %}
+  <span class="bn-fine">* HPV 31·33·45·52·58형 관련 자궁경부·외음부·질 등의 암과 전암 병변 기준. 만 9~45세 여성, 만 9~26세 남성 대상(2024년 9월 국내 기준). 선착순으로 일찍 마감될 수 있어요.</span>
+</div></section>
+
+<div class="bn-foot">문의 <b>{{ advisor.name }} {{ advisor.title }}</b>{% if tel %}<a href="tel:{{ tel }}">{{ advisor.phone }}</a>{% endif %}</div>
+{% endblock %}

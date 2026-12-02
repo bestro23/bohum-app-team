@@ -3,6 +3,8 @@ import os, sys, email, glob
 os.environ.setdefault("DATA_DIR", "/tmp/appdata"); os.environ.setdefault("ADMIN_PASSWORD", "test-admin")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi.testclient import TestClient
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sample_data as _sd   # 시험용 가짜 엑셀·영수증 (이 폴더 안에 있어서 어디서나 돌아감)
 from app.main import app
 
 a = TestClient(app)
@@ -41,13 +43,21 @@ assert u.get("/", follow_redirects=False).headers["location"] == "/consent"
 cp = u.get("/consent"); assert cp.status_code == 200 and "국외 서버 보관" in cp.text and "싱가포르" in cp.text and "/privacy" in cp.text
 assert u.post("/consent", data={"use": "1", "health": "1", "rrn": "1"}).status_code == 400
 assert not a.get(f"/admin/customer/{cid}").text.count("개인정보 동의 20")
-r = u.post("/consent", data=CONSENT, follow_redirects=False); assert r.status_code == 303 and r.headers["location"] == "/report"
+r = u.post("/consent", data=CONSENT, follow_redirects=False); assert r.status_code == 303 and r.headers["location"] == "/welcome"
+# 관리 인증서: 하루 처음 한 번 → 그다음은 바로 첫 화면
+wc = u.get("/welcome"); assert wc.status_code == 200 and "보장관리 인증서" in wc.text and "홍길동" in wc.text and "location.replace('/report')" in wc.text
 assert u.get("/consent", follow_redirects=False).headers["location"] == "/report"
 assert "개인정보 동의 20" in a.get(f"/admin/customer/{cid}").text
 pv = TestClient(app).get("/privacy"); assert pv.status_code == 200 and "Render Services" in pv.text and "118" in pv.text
 assert 'href="/privacy"' in TestClient(app).get("/").text
 # 다시 로그인하면 동의 화면 없이 바로 열림
-r = TestClient(app).post("/login", data={"name": "홍길동", "birth": "19850314"}, follow_redirects=False); assert r.headers["location"] == "/report"
+r = TestClient(app).post("/login", data={"name": "홍길동", "birth": "19850314"}, follow_redirects=False); assert r.headers["location"] == "/welcome"
+r = u.post("/login", data={"name": "홍길동", "birth": "19850314"}, follow_redirects=False); assert r.headers["location"] == "/report"   # 오늘 이미 봄
+assert TestClient(app).get("/welcome", follow_redirects=False).headers["location"] == "/"
+assert TestClient(app).get("/benefits", follow_redirects=False).headers["location"] == "/"
+bf = u.get("/benefits").text; assert "서울센트럴메디케어의원" in bf and "광명센터" in bf and "바른약속치과" in bf and "170,000" in bf and 'href="/p/checkup"' in bf
+hm = u.get("/report").text; assert 'href="/benefits"' in hm and "jk-logo.svg" in hm and 'id="calls"' not in hm and "lux" in hm
+print("LUX OK")
 # 동의하지 않음 → 로그아웃 + 전화 안내
 nn = TestClient(app); nn.post("/login", data={"name": "홍길동", "birth": "19850314"})
 no = nn.get("/consent/no"); assert no.status_code == 200 and "tel:" in no.text
@@ -62,10 +72,10 @@ assert "약 3,350만원" in det and "골절 진단비" in det
 assert "보험금 받을 계좌" in u.get("/claim").text
 u.post("/account", data={"bank": "KB국민은행", "account": "123456-78-901234"})
 assert "123-********-234" in u.get("/claim").text
-img = open("/home/claude/claim/docs/receipt.png", "rb").read()
+img = _sd.receipt_png()
 r = u.post("/claim", data={"visit": "통원", "memo": "무릎 통증으로 정형외과", "hospital_level": "의원",
           "hosp_total": "130,000", "noncovered": "80,000", "visit_date": "2026-11-20", "hospital": "○○정형외과의원"}, files=[("receipt", ("r.png", img, "image/png")),
-          ("detail", ("d.png", open("/home/claude/claim/docs/detail.png", "rb").read(), "image/png"))], follow_redirects=False)
+          ("detail", ("d.png", _sd.detail_png(), "image/png"))], follow_redirects=False)
 tok = r.headers["location"].split("/")[-1]
 est = u.get(f"/estimate/{tok}").text
 assert "약 90,000원" in est and "4세대 규칙" in est, "예상금액"
@@ -83,10 +93,10 @@ for part in m.walk():
 print("OK")
 
 # ---- 보장분석 엑셀로 새 고객 만들기
-xl = open("/home/claude/xl/sample.xlsx", "rb").read()
+xl = _sd.sample_xlsx()
 r = a.post("/admin/autofill", data={"cid": "new", "birth": "19960401"},
            files=[("files", ("보장분석.xlsx", xl, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))])
-assert "엑셀에서 읽은 내용 확인" in r.text and "새 고객 김태우" in r.text, r.text[:500]
+assert "엑셀에서 읽은 내용 확인" in r.text and "새 고객 김예시" in r.text, r.text[:500]
 import re as _re
 tok = _re.search(r'/admin/autofill/excel/([^"]+)"', r.text).group(1)
 from app import excel_import as XI, claimpdf as CP
@@ -95,9 +105,9 @@ form = [("use", str(i)) for i in range(len(_p["items"]))] + [(f"amt{i}", it["amo
 form += [(f"ins{i}", it["insurer"]) for i, it in enumerate(_p["items"])] + [("ex", str(i)) for i in range(len(_p["extras"]))] + [("pols", "1"), ("silson", "1")]
 r = a.post(f"/admin/autofill/excel/{tok}", content=urlencode(form), headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
 loc = r.headers["location"]; page = a.get(loc).text
-assert "김태우" in page and "3세대" in page and "흥국화재" in page and "유사암" in page, "엑셀 반영"
+assert "김예시" in page and "3세대" in page and "흥국화재" in page and "유사암" in page, "엑셀 반영"
 u2 = TestClient(app)
-u2.post("/login", data={"name": "김태우", "birth": "19960401"}); u2.post("/consent", data=CONSENT)
+u2.post("/login", data={"name": "김예시", "birth": "19960401"}); u2.post("/consent", data=CONSENT)
 rep = u2.get("/report").text + u2.get("/report/full").text
 assert "5,000만원" in rep and "기타 보장" in rep and "맘편한 자녀사랑보험" in rep
 assert "골절 진단비 (치아파절 포함)" in rep and "골절 진단비 (치아파절 제외)" in rep
@@ -109,7 +119,7 @@ assert "흥국화재 10만원, KB손해보험 1,000만원" in rep, "보험사별
 # 관리 화면에서 여러 보험사로 나눠 저장
 import json as _j
 cid2 = loc.split("/")[3].split("?")[0]
-data2 = [("name", "김태우"), ("birth", "19960401"), ("gen", "자동"), ("silson_date", "2021.04.08"),
+data2 = [("name", "김예시"), ("birth", "19960401"), ("gen", "자동"), ("silson_date", "2021.04.08"),
          ("cv_grp", "진단비"), ("cv_item", "암 진단비"), ("cv_amount", "0"), ("cv_rec", "5000"), ("cv_ins", ""),
          ("cv_parts", _j.dumps([{"insurer": "현대해상", "amount": "2000"}, {"insurer": "삼성화재", "amount": "1000"}], ensure_ascii=False))]
 a.post(f"/admin/customer/{cid2}", content=urlencode(data2), headers={"content-type": "application/x-www-form-urlencoded"})
@@ -821,8 +831,8 @@ _pg = a.get(f"/admin/customer/{_wid}").text
 assert "지금 면책 중" in _pg and "고객에게 표시 안 함" in _pg, "치아보험은 표시 꺼짐"
 _wc = TestClient(app); _wc.post("/login", data={"name": "면책고객", "birth": "19900303"}); _wc.post("/consent", data=CONSENT)
 _h = _wc.get("/report").text
-assert "보장 시작 안내" in _h and "60일" in _h and "건강보험 50% 감액" in _h and "치아보험" not in _h.split("보장 시작 안내")[1].split("hm-me")[0]
-assert _h.index("보장 시작 안내") < _h.index('class="hm-me"'), "배너와 연락처 사이"
+assert "보장 시작 안내" in _h and "60일" in _h and "건강보험 50% 감액" in _h and "치아보험" not in _h.split("보장 시작 안내")[1].split("h2-me")[0]
+assert _h.index("보장 시작 안내") < _h.index('class="h2-me"'), "배너와 연락처 사이"
 _s = a.get("/admin/sales").text
 assert "면책·감액" in _s and "면책고객" in _s and "D-60" in _s and "보장이 시작돼요" in _s
 # 기간 고치기: 면책 0 → 감액만
@@ -902,3 +912,14 @@ _wa.check(_nx); assert any(w == "admin" and "실손 재가입일 · 재가입곧
 assert not any(w.startswith("c") and "재가입" in t for w, t, b in _sentp), "고객에게는 안 보냄"
 _pu.send = _orig_send
 print("SILSON REJOIN OK")
+
+# ---- 면책·감액 기본값: 감액 없는 상품, 상품명으로 면책 대상
+_t = _rp.today_kst(); _j = (_t - _dtw.timedelta(days=40)).strftime("%Y.%m.%d")
+for _pr in ("무배당 종신보험", "달러종신보험", "정기보험", "변액유니버셜종신", "간병인보험", "상해보험"):
+    assert _rp.wait_info({"insurer": "삼성생명", "product": _pr, "join_date": _j}, [], _t) is None, _pr
+assert _rp.wait_info({"insurer": "삼성생명", "product": "암보험", "join_date": _j}, [], _t)["what"] == "암 진단비"
+assert _rp.wait_info({"insurer": "삼성생명", "product": "무배당 종신보험", "join_date": _j},
+                     [{"item": "암 진단비", "amount": "3000", "insurer": "삼성생명", "parts": []}], _t)["what"] == "암 진단비", "종신 + 암 특약"
+import zoneinfo as _zi
+assert _rp.today_kst() == _dtw.datetime.now(_zi.ZoneInfo("Asia/Seoul")).date()
+print("WAIT RULES OK")

@@ -78,7 +78,7 @@ def _is_signature(o):
 def build_values(c, today=None):
     """고객 정보 → 입력칸 이름별 값과 체크할 칸.
     c: name, rrn, phone, address, bank, account, (미성년자면) minor=True, c_name, c_rrn, c_phone, c_address, relation('모'/'부')"""
-    today = today or datetime.date.today()
+    today = today or datetime.datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Seoul")).date()
     rrn = _digits(c.get("rrn"))
     # 전화번호 칸: advisor_phone이 오면 (관리자 설정 '내 번호로 받기') 모두 담당자 번호, 아니면 고객 번호
     phone = _digits(c.get("advisor_phone") or c.get("phone"))

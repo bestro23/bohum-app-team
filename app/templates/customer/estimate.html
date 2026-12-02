@@ -4,8 +4,8 @@
 <div class="top"><a class="back" href="/claim" aria-label="서류 올리기로 돌아가기">{{ back() }}</a><h1>예상 청구금액</h1></div>
 <div class="doc" id="result"><div class="b1"><div class="b2" style="padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">
   <span class="muted" style="font-size:13px">{% if silson %}{{ silson }} · 실손의료비 {{ c.gen }}{% else %}실손 가입 정보 없음{% endif %}</span>
-  {% if total is not none %}<span class="serif" style="font-size:40px;font-weight:700;color:#14264B;line-height:1.2">약 {{ "{:,}".format(total) }}원</span>
-  {% else %}<span class="serif" style="font-size:26px;font-weight:700;color:#14264B;line-height:1.3">담당자가 확인 후<br>알려드려요</span>{% endif %}
+  {% if total is not none %}<span class="serif" style="font-size:40px;font-weight:700;color:#2B2418;line-height:1.2">약 {{ "{:,}".format(total) }}원</span>
+  {% else %}<span class="serif" style="font-size:26px;font-weight:700;color:#2B2418;line-height:1.3">담당자가 확인 후<br>알려드려요</span>{% endif %}
   <span style="font-size:14px">{{ r.visit_date or '' }} {{ t.visit }} 진료</span>
   {% if c.gen_auto and c.silson_date %}<span class="muted" style="font-size:12px">실손 가입일({{ c.silson_date }})로 {{ c.gen }} 규칙을 적용했어요</span>{% endif %}
 </div></div></div>

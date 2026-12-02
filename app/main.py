@@ -45,7 +45,7 @@ T = Jinja2Templates(directory=os.path.join(BASE, "templates"))
 import hashlib as _hl
 def _asset_v():
     h = _hl.md5()
-    for f in ("app.css", "send.js", "push.js"):
+    for f in ("app.css", "lux-auto.css", "lux.css", "send.js", "push.js"):
         try:
             h.update(open(os.path.join(BASE, "static", f), "rb").read())
         except OSError:
@@ -166,10 +166,13 @@ def login(req: Request, name: str = Form(""), birth: str = Form(""), last4: str 
         return T.TemplateResponse(req, "customer/login.html",
                                   dict(keep, error="등록된 정보와 맞지 않아요. 이름과 생년월일 8자리를 확인하거나 담당자에게 문의해 주세요."),
                                   status_code=401)
+    seen = req.session.get("cf_day") if req.session.get("cid") == cid else None
     req.session.clear()
     req.session["cid"] = cid
+    if seen:
+        req.session["cf_day"] = seen   # 오늘 인증서를 이미 봤으면 다시 안 띄움
     db.touch_seen(cid)
-    return RedirectResponse("/report" if _consented(req, db.get_customer(cid)) else "/consent", 303)
+    return RedirectResponse(_after_login(req) if _consented(req, db.get_customer(cid)) else "/consent", 303)
 
 
 @app.get("/logout")
@@ -208,7 +211,7 @@ async def consent_save(req: Request):
         return T.TemplateResponse(req, "customer/consent.html",
                                   {"c": c, "err": "필수 항목 4개에 모두 동의해 주셔야 시작할 수 있어요."}, status_code=400)
     db.set_consent(c["id"], CONSENT_VER)
-    return RedirectResponse("/report", 303)
+    return RedirectResponse(_after_login(req), 303)
 
 
 @app.get("/consent/no", response_class=HTMLResponse)
@@ -232,6 +235,33 @@ def _silson_insurer(c):
         if cv["item"] == "실손의료비" and cv["insurer"] and report.judge(cv["amount"], "") != "없음":
             return cv["insurer"]
     return ""
+
+
+def _after_login(req):
+    """로그인 직후: 오늘 처음이면 관리 인증서(/welcome), 아니면 바로 첫 화면"""
+    return "/report" if req.session.get("cf_day") == report.today_kst().isoformat() else "/welcome"
+
+
+@app.get("/welcome", response_class=HTMLResponse)
+def page_welcome(req: Request):
+    """관리 인증서가 펼쳐지는 화면 (하루 한 번) → 3초 뒤 첫 화면"""
+    c = _need_customer(req)
+    if not c:
+        return RedirectResponse("/", 303)
+    req.session["cf_day"] = report.today_kst().isoformat()
+    groups, counts, _ = report.build_report(c["coverages"])
+    upd = (c.get("updated_at") or "")[:10].replace("-", ".")
+    return T.TemplateResponse(req, "customer/welcome.html", {
+        "c": c, "n_pol": len(c["policies"]), "n_ok": counts.get("충분", 0),
+        "n_all": sum(counts.values()), "checked": upd})
+
+
+@app.get("/benefits", response_class=HTMLResponse)
+def page_benefits(req: Request):
+    """고객 혜택 (건강검진 · 치과 · 가다실 9)"""
+    if not _need_customer(req):
+        return RedirectResponse("/", 303)
+    return T.TemplateResponse(req, "customer/benefits.html", {})
 
 
 @app.get("/report", response_class=HTMLResponse)
@@ -277,7 +307,7 @@ def _report(req, tpl):
     waits = [w for w in (report.wait_info(p, c["coverages"]) for p in c["policies"]) if w]
     waits.sort(key=lambda w: w["dday"])
     return T.TemplateResponse(req, tpl, {"waits": waits, "claim_open": claim_open, "banners": banner.visible(), "c": c, "groups": groups, "counts": counts, "pols": pols, "extras": extras, "prem_total": prem_total, "prem_by": prem_by,
-                                                             "today": datetime.date.today()})
+                                                             "today": report.today_kst()})
 
 
 @app.get("/detail", response_class=HTMLResponse)
@@ -796,7 +826,7 @@ def admin_customer(req: Request, cid: str, saved: int = 0):
     ctx = _edit_ctx(c)
     ctx["saved"] = saved
     ctx["waits"] = [(report.wait_auto(p, c["coverages"]), report.wait_info(p, c["coverages"])) for p in c["policies"]]
-    ctx["today"] = datetime.date.today().isoformat()
+    ctx["today"] = report.today_kst().isoformat()
     ctx["memos"] = db.list_memos(c["id"]) if c["id"] != "new" else []
     ctx["claims"] = db.list_claims(c["id"]) if c["id"] != "new" else []
     ctx["dups"] = db.dup_of(c["id"] if c["id"] != "new" else 0, c["name"], c["birth"]) if c["name"] else []
@@ -983,7 +1013,7 @@ def admin_sales(req: Request, off: int = 0, rj: int = 0):
     if not _admin(req):
         return RedirectResponse("/admin", 303)
     import datetime as _dt
-    today = _dt.date.today()
+    today = report.today_kst()
     sang, pay, seen, old, waits, sil = [], [], [], [], [], []
     year_ago = (today - _dt.timedelta(days=365)).strftime("%Y-%m-%d")
     week_ago = (today - _dt.timedelta(days=7)).strftime("%Y-%m-%d")

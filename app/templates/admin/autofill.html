@@ -31,8 +31,8 @@
     <thead><tr><th style="padding-left:18px">넣기</th><th>묶음</th><th>항목</th><th>가입금액(만원)</th><th>보험사</th><th style="text-align:right;padding-right:18px">상태</th></tr></thead>
     <tbody>
     {% for r in found %}
-      <tr style="{{ 'background:#FFF8DD' if r.uncertain }}">
-        <td style="padding-left:18px"><input type="checkbox" name="use" value="{{ loop.index0 }}" checked aria-label="{{ r.item }} 넣기" style="width:18px;height:18px;accent-color:#14264B"></td>
+      <tr style="{{ 'background:#FBF1DC' if r.uncertain }}">
+        <td style="padding-left:18px"><input type="checkbox" name="use" value="{{ loop.index0 }}" checked aria-label="{{ r.item }} 넣기" style="width:18px;height:18px;accent-color:#2B2418"></td>
         <td class="muted" style="font-size:13px">{{ r.grp }}</td><th scope="row">{{ r.item }}</th>
         <td><input class="ain" name="amt{{ loop.index0 }}" value="{{ r.amount }}" aria-label="{{ r.item }} 금액" style="width:110px;text-align:right"></td>
         <td><select class="ain" name="ins{{ loop.index0 }}" aria-label="{{ r.item }} 보험사">{% for n in insurers %}<option {{ 'selected' if n==r.insurer }}>{{ n }}</option>{% endfor %}<option {{ 'selected' if r.insurer not in insurers }} value="{{ r.insurer }}">{{ r.insurer or '선택' }}</option></select></td>
@@ -40,7 +40,7 @@
       </tr>
     {% endfor %}
     </tbody></table></div>
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-top:1.5px solid #14264B">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-top:1.5px solid #2B2418">
     <span class="muted" style="font-size:13px;line-height:1.5;max-width:460px">노랗게 표시된 줄은 글자가 흐리거나 담보 이름이 애매한 항목이에요. 원본과 비교해 주세요. 같은 항목이 이미 있으면 금액을 덮어써요.</span>
     <div class="btns"><a class="abtn ghost" href="/admin/autofill?cid={{ cid }}">다시 올리기</a><button class="abtn" type="submit">선택한 항목 보장에 넣기</button></div>
   </div>

@@ -31,7 +31,7 @@
       <tr>
         <td><a href="/admin/customer/{{ r.id }}" style="font-weight:600;text-decoration:none">{{ r.name }}</a>{% if r.memo %}<div class="muted" style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:400" title="{{ r.memo.text }}">{{ r.memo.at[5:10]|replace('-','.') }} {{ r.memo.text }}</div>{% endif %}{% if r.dup %} <span title="이름·생년월일이 같은 고객이 있어요" style="font-size:11px;font-weight:700;color:#fff;background:#B4500F;border-radius:5px;padding:2px 6px;vertical-align:2px">동명이인</span>{% endif %}</td>
         <td class="muted">{{ r.birth[:4] }}.{{ r.birth[4:6] }}.{{ r.birth[6:] }}<div style="font-size:12px;color:var(--ink)">실손 {{ r.gen }}{% if r.gen_auto and r.silson_date %}<span class="muted"> (가입일)</span>{% endif %}</div></td>
-        <td><div style="display:flex;align-items:center;gap:12px"><div class="mini" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#14264B"></i><i style="flex:{{ r.counts['부족'] }};background:#F5C518"></i><i style="flex:{{ r.counts['없음'] }};background:#C3CBD9"></i>{% endif %}</div><span class="muted" style="font-size:13px;white-space:nowrap">{{ r.counts['충분'] }} · {{ r.counts['부족'] }} · {{ r.counts['없음'] }}</span></div></td>
+        <td><div style="display:flex;align-items:center;gap:12px"><div class="mini" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#2B2418"></i><i style="flex:{{ r.counts['부족'] }};background:#C9A15A"></i><i style="flex:{{ r.counts['없음'] }};background:#D6C7AA"></i>{% endif %}</div><span class="muted" style="font-size:13px;white-space:nowrap">{{ r.counts['충분'] }} · {{ r.counts['부족'] }} · {{ r.counts['없음'] }}</span></div></td>
         <td style="font-size:13px">{% if r.has_rrn %}주민{% else %}<span style="color:#B4500F">주민 없음</span>{% endif %} · {% if r.has_account %}계좌{% else %}<span style="color:#B4500F">계좌 없음</span>{% endif %}</td>
         <td style="font-size:14px">{% if r.last_seen %}{{ r.last_seen[5:16] }}{% else %}<span class="muted">-</span>{% endif %}<div class="muted" style="font-size:12px">수정 {{ (r.updated_at or '')[5:16] }}</div></td>
         <td class="mt" data-id="{{ r.id }}" data-addr="{{ r.meet_addr or '' }}">
@@ -55,10 +55,10 @@
       <a class="mc-hd" href="/admin/customer/{{ r.id }}">
         <span class="mc-av" aria-hidden="true">{{ r.name[:1] }}</span>
         <span class="mc-nm"><b>{{ r.name }}{% if r.dup %}<em class="mc-dup">동명이인</em>{% endif %}</b><small>{{ r.birth[:4] }}.{{ r.birth[4:6] }}.{{ r.birth[6:] }} · 실손 {{ r.gen }}</small></span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9AA6BB" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B5A68A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
       </a>
       <div class="mc-cov">
-        <div class="mc-bar" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#14264B"></i><i style="flex:{{ r.counts['부족'] }};background:#F5C518"></i><i style="flex:{{ r.counts['없음'] }};background:#C3CBD9"></i>{% endif %}</div>
+        <div class="mc-bar" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#2B2418"></i><i style="flex:{{ r.counts['부족'] }};background:#C9A15A"></i><i style="flex:{{ r.counts['없음'] }};background:#D6C7AA"></i>{% endif %}</div>
         <div class="mc-n"><span>충분 <b>{{ r.counts['충분'] }}</b></span><span class="y">부족 <b>{{ r.counts['부족'] }}</b></span><span class="g">없음 <b>{{ r.counts['없음'] }}</b></span></div>
       </div>
       <div class="mc-meta">

@@ -421,7 +421,7 @@ def birth_from_rrn(rrn):
         datetime.date(int(b[:4]), int(b[4:6]), int(b[6:]))
     except ValueError:
         return ""
-    if b > datetime.date.today().strftime("%Y%m%d"):
+    if b > datetime.datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Seoul")).date().strftime("%Y%m%d"):
         return ""
     return b
 

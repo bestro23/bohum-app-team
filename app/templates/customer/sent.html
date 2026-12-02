@@ -3,13 +3,13 @@
 {% block body %}
 <div style="margin-top:60px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center">
 {% if ok %}
-  <div style="width:72px;height:72px;border-radius:36px;background:#14264B;display:flex;align-items:center;justify-content:center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F5C518" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></div>
-  <h1 class="serif" style="font-size:26px;color:#14264B">보냈어요</h1>
+  <div style="width:72px;height:72px;border-radius:36px;background:#2B2418;display:flex;align-items:center;justify-content:center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C9A15A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></div>
+  <h1 class="serif" style="font-size:26px;color:#2B2418">보냈어요</h1>
   <p class="muted" style="margin:0;font-size:15px;line-height:1.7">{{ advisor.name }} {{ advisor.title }}이 서류를 확인하고<br>보험사에 접수한 뒤 연락드릴게요.<br>올린 사진은 앱에서 지웠어요.</p>
 {% if request.query_params.get('faxok') %}<div class="ok" role="status" style="width:100%">팩스번호를 {{ advisor.name }} {{ advisor.title }}에게 보냈어요.</div>{% endif %}
   {% if request.query_params.get('faxerr') %}<div class="err" role="alert" style="width:100%">팩스번호를 다시 확인해 주세요. 숫자 8~12자리예요.</div>{% endif %}
 {% else %}
-  <h1 class="serif" style="font-size:24px;color:#B4500F">보내지 못했어요</h1>
+  <h1 class="serif" style="font-size:24px;color:#8E2F3A">보내지 못했어요</h1>
   <p class="muted" style="margin:0;font-size:15px;line-height:1.7">잠시 문제가 생겼어요. 올린 사진은 그대로 있으니<br>아래 버튼으로 다시 보내 주세요.</p>
 {% endif %}
 </div>

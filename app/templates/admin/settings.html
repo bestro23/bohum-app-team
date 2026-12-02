@@ -3,7 +3,7 @@
 {% block body %}
 <form method="post" action="/admin/settings" style="display:flex;flex-direction:column;gap:22px">
 <div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>권장금액 · 보험사 번호</h1><p class="muted" style="margin:0;font-size:15px">모든 고객의 보장분석 리포트 판정에 쓰이는 기본 권장금액이에요.</p></div>
-<div class="btns"><label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" name="apply_all" value="1" checked style="width:18px;height:18px;accent-color:#14264B"> 기존 고객에게도 바로 적용</label><button class="abtn" type="submit">저장</button></div></div>
+<div class="btns"><label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" name="apply_all" value="1" checked style="width:18px;height:18px;accent-color:#2B2418"> 기존 고객에게도 바로 적용</label><button class="abtn" type="submit">저장</button></div></div>
 {% if saved and saved != 2 %}<div class="ok" role="status">저장했어요.{% if applied > 0 %} 기존 고객 보장 {{ applied }}줄에 반영했어요.{% elif applied == 0 %} 기존 고객에게 바뀐 줄은 없어요.{% endif %}</div>{% endif %}
 <div class="cols">
   <section class="wide panel"><div class="scroll"><table class="tbl" style="min-width:520px" id="tpl">
@@ -15,7 +15,7 @@
     <div style="display:flex;flex-direction:column;gap:6px">{% for n in insurers %}<div style="display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center"><label for="ph{{ loop.index }}" style="font-size:14px">{{ n }}</label><input id="ph{{ loop.index }}" class="ain" name="ph_{{ n }}" value="{{ phones.get(n,'') }}"></div>{% endfor %}</div>
   </div></section>
 </div>
-<section class="panel" id="claimlines"><div style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#14264B">보험금 접수 연락처</h2>
+<section class="panel" id="claimlines"><div style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#2B2418">보험금 접수 연락처</h2>
   <small class="muted" style="font-size:13px">청구 관리 화면과 청구 메일의 "접수 전화" 버튼에 쓰여요. 팩스를 비워 두면 "전화로 팩스번호 받기"로 표시돼요. 인터넷 자료로 채워 둔 값이라 처음 쓸 때 한 번 확인해 주세요.</small></div>
   <div class="scroll"><table class="tbl nw" style="min-width:760px">
     <thead><tr><th style="padding-left:20px">보험사</th><th>청구 전화</th><th>고정 팩스</th><th>안내 (메모)</th></tr></thead>
@@ -42,22 +42,22 @@
 
 <section class="panel" id="claimphone">
   <form method="post" action="/admin/settings/claimphone" style="padding:20px;display:flex;flex-direction:column;gap:12px;margin:0">
-    <h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#14264B">청구서 전화번호</h2>
+    <h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#2B2418">청구서 전화번호</h2>
     <small class="muted" style="font-size:13px;line-height:1.6">보험사 청구서의 전화번호 칸에 들어갈 번호예요. 기본은 <b>고객 본인 번호</b>(미성년자는 부모 번호)이고, 고객 번호가 등록되지 않았으면 내 번호가 들어가요.</small>
-    <label style="display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.5;cursor:pointer"><input type="checkbox" name="mine" value="1" {{ 'checked' if claim_mine }} style="width:20px;height:20px;accent-color:#14264B;flex:none;margin-top:2px"><span><b>내 번호로 받기</b><br><span class="muted" style="font-size:13px">모든 청구서에 {{ advisor.name }} {{ advisor.title }} 번호({{ advisor.phone }})를 넣어서, 보험사 연락이 나에게 오게 해요.</span></span></label>
-    <div>{% if saved == 3 %}<span style="font-size:14px;color:#14264B;font-weight:600;margin-right:10px">저장했어요 ✓</span>{% endif %}<button class="abtn" type="submit" style="height:40px">저장</button></div>
+    <label style="display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.5;cursor:pointer"><input type="checkbox" name="mine" value="1" {{ 'checked' if claim_mine }} style="width:20px;height:20px;accent-color:#2B2418;flex:none;margin-top:2px"><span><b>내 번호로 받기</b><br><span class="muted" style="font-size:13px">모든 청구서에 {{ advisor.name }} {{ advisor.title }} 번호({{ advisor.phone }})를 넣어서, 보험사 연락이 나에게 오게 해요.</span></span></label>
+    <div>{% if saved == 3 %}<span style="font-size:14px;color:#2B2418;font-weight:600;margin-right:10px">저장했어요 ✓</span>{% endif %}<button class="abtn" type="submit" style="height:40px">저장</button></div>
   </form>
 </section>
 
 <section class="panel" id="xllearn">
-  <div style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#14264B">엑셀 담보 연결 기억</h2>
+  <div style="padding:20px 20px 8px;display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-family:'Hahmlet',serif;font-size:19px;color:#2B2418">엑셀 담보 연결 기억</h2>
   <small class="muted" style="font-size:13px;line-height:1.6">보장분석 엑셀을 올릴 때 직접 골라 준 연결이에요. 같은 이름의 담보가 나오면 다음부터 자동으로 이렇게 넣어요. 잘못 고른 건 지워 주세요.</small></div>
   {% if xl_learn %}
   <div class="scroll"><table class="tbl" style="min-width:460px">
     <thead><tr><th style="padding-left:20px">엑셀 담보 이름</th><th>넣는 곳</th><th></th></tr></thead>
     <tbody>{% for k, v in xl_learn %}<tr>
       <td style="padding-left:20px">{{ k.split('|')[-1] }}{% if '|' in k and k.split('|')[0] %} <span class="muted" style="font-size:12px">({{ k.split('|')[0] }})</span>{% endif %}</td>
-      <td>{% if v == '_skip' %}<span class="muted">넣지 않기</span>{% elif v == '_extra' %}기타 보장{% else %}<b style="color:#14264B">{{ v }}</b>{% endif %}</td>
+      <td>{% if v == '_skip' %}<span class="muted">넣지 않기</span>{% elif v == '_extra' %}기타 보장{% else %}<b style="color:#2B2418">{{ v }}</b>{% endif %}</td>
       <td style="text-align:right;padding-right:16px"><form method="post" action="/admin/settings/xl_learn" style="margin:0"><input type="hidden" name="key" value="{{ k }}"><button class="abtn ghost" style="height:34px;font-size:13px" type="submit">지우기</button></form></td>
     </tr>{% endfor %}</tbody></table></div>
   <form method="post" action="/admin/settings/xl_learn" style="padding:12px 20px 18px" onsubmit="return confirm('기억해 둔 연결을 모두 지울까요?')"><input type="hidden" name="all" value="1"><button class="abtn ghost" style="height:38px" type="submit">모두 지우기</button></form>

@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>관리자 로그인</title><link rel="stylesheet" href="/static/app.css?v={{ v }}"></head>
-<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px">
-<form method="post" action="/admin/login" style="width:100%;max-width:380px;background:#fff;border-radius:18px;padding:32px;display:flex;flex-direction:column;gap:16px">
-  <h1 class="serif" style="font-size:24px;color:#14264B">보장관리 관리자</h1>
+<title>관리자 로그인</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/static/app.css?v={{ v }}"><link rel="stylesheet" href="/static/lux-auto.css?v={{ v }}"><link rel="stylesheet" href="/static/lux.css?v={{ v }}"></head>
+<body class="lux adm-lux" style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px">
+<form method="post" action="/admin/login" style="width:100%;max-width:380px;background:#FFFDF8;border-radius:6px;padding:36px 32px 32px;box-shadow:0 0 0 1px #E3D6BC,0 24px 40px -28px rgba(90,64,20,.5);display:flex;flex-direction:column;gap:16px"><img src="/static/jk-logo.svg" alt="JK 로고" style="height:34px;align-self:flex-start">
+  <h1 class="serif" style="font-size:24px;color:#2B2418">보장관리 관리자</h1>
   <p class="muted" style="margin:0;font-size:14px">{{ advisor.name }} {{ advisor.title }} 전용 화면이에요.</p>
   {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
   <div class="af"><label for="pw">비밀번호</label><input id="pw" type="password" name="password" autocomplete="current-password" required autofocus style="height:48px"></div>

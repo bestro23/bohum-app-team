@@ -66,7 +66,7 @@
       <div class="bn-ghost sm" aria-hidden="true"><i></i></div>
     </div>
     <dl class="bn-meta">
-      <dt>상태</dt><dd>{% if b.show %}<b style="color:#14264B">보이는 중</b>{% elif b.file %}<span style="color:#B4500F;font-weight:600">꺼져 있음</span>{% else %}<span class="muted">이미지 없음</span>{% endif %}</dd>
+      <dt>상태</dt><dd>{% if b.show %}<b style="color:#2B2418">보이는 중</b>{% elif b.file %}<span style="color:#B4500F;font-weight:600">꺼져 있음</span>{% else %}<span class="muted">이미지 없음</span>{% endif %}</dd>
       <dt>누르면</dt><dd>{% if b.page %}{{ pages[b.page].split(' (')[0] }} 페이지 열기{% elif b.doc %}자료 {{ b.doc|length }}쪽 보여주기{% elif b.link.startswith('tel:') %}전화 걸기{% elif b.link %}인터넷 주소로 이동{% else %}<span class="muted">아무 일 없음</span>{% endif %}</dd>
       {% if b.updated %}<dt>마지막 변경</dt><dd>{{ b.updated }}</dd>{% endif %}
       {% if b.page or b.link or b.doc %}<dt>누른 횟수</dt><dd>{{ b.clicks or 0 }}번 <span class="muted">(이 배너를 올린 뒤부터)</span></dd>{% endif %}

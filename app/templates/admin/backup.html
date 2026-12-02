@@ -16,7 +16,7 @@
   <h2>자동 백업</h2>
   <dl>
     <dt>보내는 곳</dt><dd>{{ 'Gmail로 매주 1번' if mail_on else '메일 설정이 없어 자동 백업이 멈춰 있어요' }}</dd>
-    <dt>마지막 백업</dt><dd>{% if last.at %}{{ last.at }} · {% if last.ok %}<b style="color:#14264B">보냄</b> · {{ last.msg }}{% else %}<b style="color:#B4500F">{{ last.msg }}</b>{% endif %}{% else %}<span class="muted">아직 없어요. 배포하고 몇 분 뒤 첫 백업 메일이 가요.</span>{% endif %}</dd>
+    <dt>마지막 백업</dt><dd>{% if last.at %}{{ last.at }} · {% if last.ok %}<b style="color:#2B2418">보냄</b> · {{ last.msg }}{% else %}<b style="color:#B4500F">{{ last.msg }}</b>{% endif %}{% else %}<span class="muted">아직 없어요. 배포하고 몇 분 뒤 첫 백업 메일이 가요.</span>{% endif %}</dd>
   </dl>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <form method="post" action="/admin/backup/email"><button class="abtn">지금 메일로 백업 보내기</button></form>

@@ -12,7 +12,7 @@ KST = ZoneInfo("Asia/Seoul")
 
 
 def today_kst():
-    return datetime.datetime.now(KST).date()
+    return report.today_kst()
 
 
 def ends_on(day):

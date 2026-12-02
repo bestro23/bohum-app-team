@@ -13,11 +13,11 @@
       <summary>
         <span class="acc-t">{{ s.title }}</span>
         <span class="acc-a {{ 'none' if s.none }}">{{ s.total }}</span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14264B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B2418" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
       </summary>
       {% if s.sub %}<div class="muted" style="padding:0 18px 10px;font-size:13px">{{ s.sub }}</div>{% endif %}
       {% for r in s.rows %}
-      <div class="r {{ 'miss' if r.missing and not r.extra }}"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;{{ 'color:#5A6478' if r.extra }}">{{ r.name }}</span>{% if r.insurer %}<span class="muted" style="font-size:12px">{{ r.insurer }}</span>{% endif %}</div><span style="font-size:15px;font-weight:600;text-align:right;{{ 'color:#B4500F' if r.missing and not r.extra }}{{ 'color:#8A96B3;font-weight:500' if r.missing and r.extra }}">{{ r.value }}</span></div>
+      <div class="r {{ 'miss' if r.missing and not r.extra }}"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;{{ 'color:#9C8E78' if r.extra }}">{{ r.name }}</span>{% if r.insurer %}<span class="muted" style="font-size:12px">{{ r.insurer }}</span>{% endif %}</div><span style="font-size:15px;font-weight:600;text-align:right;{{ 'color:#8E2F3A' if r.missing and not r.extra }}{{ 'color:#8A96B3;font-weight:500' if r.missing and r.extra }}">{{ r.value }}</span></div>
       {% endfor %}
       <p class="ft">{{ s.note }}{% if s.missing %} 비어 있는 보장은 담당자와 상의해 보세요.{% endif %}</p>
     </details>

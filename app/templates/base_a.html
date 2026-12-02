@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>{% block title %}관리{% endblock %} · 보장관리 관리자</title>
-<link rel="stylesheet" href="/static/app.css?v={{ v }}"><link rel="icon" href="/static/icon.svg">
-<link rel="manifest" href="/static/admin-manifest.json"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="보험 관리자"><meta name="theme-color" content="#14264B">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=DM+Serif+Display:ital@0;1&display=swap">
+<link rel="stylesheet" href="/static/app.css?v={{ v }}"><link rel="stylesheet" href="/static/lux-auto.css?v={{ v }}"><link rel="stylesheet" href="/static/lux.css?v={{ v }}"><link rel="icon" href="/static/icon.svg">
+<link rel="manifest" href="/static/admin-manifest.json"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="보험 관리자"><meta name="theme-color" content="#2B2418">
 </head>
-<body>
+<body class="lux adm-lux">
 <div class="adm">
   <aside class="side">
-    <div class="brand"><b>보장관리 관리자</b><span style="font-size:13px;color:#C9D3E6">{{ advisor.company }}</span></div>
+    <div class="brand"><img src="/static/jk-logo.svg" alt="JK 로고"><b>보장관리 관리자</b><span>{{ advisor.company }}</span></div>
     <nav aria-label="관리 메뉴">
       <a href="/admin" class="{{ 'on' if nav=='customers' }}">고객 관리</a>
       <a href="/admin/claims" class="{{ 'on' if nav=='claims' }}">청구 관리{% set cn = claim_new() %}{% if cn %}<span class="nb">{{ cn }}</span>{% endif %}</a>
@@ -21,7 +23,7 @@
       <a href="/admin/backup" class="{{ 'on' if nav=='backup' }}">백업</a>
     </nav>
     <a href="/logout" target="_blank" rel="noopener" class="custlink">고객 앱 열기<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr">(새 탭)</span></a>
-    <div class="me"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">{{ advisor.name }} {{ advisor.title }}</span><span style="font-size:12px;color:#C9D3E6">{{ advisor.team }}</span></div><a href="/admin/logout">로그아웃</a></div>
+    <div class="me"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">{{ advisor.name }} {{ advisor.title }}</span>{% if advisor.team %}<span class="tm">{{ advisor.team }}</span>{% endif %}</div><a href="/admin/logout">로그아웃</a></div>
   </aside>
   <main class="main">{% set nv = new_version() %}{% if nv %}<div class="upd" role="status"><div><b>새 버전 {{ nv.version }}이 나왔어요</b>{% if nv.notes %}<span>{{ nv.notes.split('\n')|join(' · ') }}</span>{% endif %}</div><a class="abtn" href="https://dashboard.render.com" target="_blank" rel="noopener">업데이트하러 가기</a><details><summary>업데이트 방법</summary><ol><li>버튼을 눌러 Render에 로그인해요.</li><li>내 앱(bohum-app)을 누르고 오른쪽 위 <b>Manual Deploy → Deploy latest commit</b>을 눌러요.</li><li>3~5분 뒤 새로고침하면 끝이에요. 고객 정보와 설정은 그대로예요.</li></ol></details></div>{% endif %}{% block body %}{% endblock %}</main>
 </div>

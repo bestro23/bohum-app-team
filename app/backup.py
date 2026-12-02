@@ -84,7 +84,7 @@ def email_backup(reason="자동"):
     with db.conn() as c:
         n = c.execute("SELECT COUNT(*) n FROM customers").fetchone()["n"]
     try:
-        mailer.send(f"[보장관리 백업] {datetime.date.today():%Y.%m.%d} · 고객 {n}명",
+        mailer.send(f"[보장관리 백업] {datetime.datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Seoul")).date():%Y.%m.%d} · 고객 {n}명",
                     f"보장관리 앱 고객 데이터 백업이에요 ({reason}).\n\n"
                     "· 첨부 파일은 암호화돼 있어 이 앱에서만 열 수 있어요.\n"
                     "· 문제가 생기면 관리자 화면 > 백업 > '백업 파일로 되돌리기'에 이 파일을 올리면 돼요.\n"

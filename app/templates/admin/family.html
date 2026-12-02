@@ -14,7 +14,7 @@
     <td style="font-weight:600">{{ r.name }}</td>
     <td style="font-size:14px;letter-spacing:1px">{% if r.rrn_enc %}<span>{{ r.rrn_mask }}</span> <button type="button" class="abtn ghost" style="height:32px;font-size:13px;margin-left:6px" onclick="showRrn(this,{{ r.id }})">보기</button>{% else %}<span class="muted">삭제됨</span>{% endif %}</td>
     <td class="muted" style="font-size:14px">{{ r.consent_at[5:16] }}</td>
-    <td><label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="dg-box" {{ 'checked' if r.status=='done' }} onchange="setDone(this,{{ r.id }})" aria-label="{{ r.name }} 완료"><span class="st" style="font-size:13px;font-weight:600;color:{{ '#14264B' if r.status=='done' else '#B4500F' }}">{{ '완료' if r.status=='done' else '새 요청' }}</span></label>
+    <td><label style="display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="dg-box" {{ 'checked' if r.status=='done' }} onchange="setDone(this,{{ r.id }})" aria-label="{{ r.name }} 완료"><span class="st" style="font-size:13px;font-weight:600;color:{{ '#2B2418' if r.status=='done' else '#B4500F' }}">{{ '완료' if r.status=='done' else '새 요청' }}</span></label>
       {% if r.done_customer_id %}<a href="/admin/customer/{{ r.done_customer_id }}" style="font-size:12px">등록한 고객 보기</a>{% endif %}</td>
     <td style="text-align:right;white-space:nowrap">
       {% if r.rrn_enc and not r.done_customer_id %}<form method="post" action="/admin/family/{{ r.id }}/register" style="display:inline"><button class="abtn" style="height:36px;font-size:14px">고객으로 등록</button></form>{% endif %}
@@ -26,12 +26,12 @@
   {% endfor %}
   </tbody>
 </table></div></section>
-<style>tr.done td{color:#8A96B3}tr.done td b,tr.done td[style*="font-weight:600"]{text-decoration:line-through}</style>
+<style>tr.done td{color:#9A8C76}tr.done td b,tr.done td[style*="font-weight:600"]{text-decoration:line-through}</style>
 <script>
 function setDone(cb,id){var b=new URLSearchParams();b.set('done',cb.checked?'1':'0');
   fetch('/admin/family/'+id+'/done',{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){
     var tr=cb.closest('tr'),st=tr.querySelector('.st');tr.classList.toggle('done',cb.checked);
-    st.textContent=cb.checked?'완료':'새 요청';st.style.color=cb.checked?'#14264B':'#B4500F';
+    st.textContent=cb.checked?'완료':'새 요청';st.style.color=cb.checked?'#2B2418':'#B4500F';
     var bd=document.querySelector('a[href="/admin/family"] .nb');if(bd){if(j.new){bd.textContent=j.new}else{bd.remove()}}
   }).catch(function(){cb.checked=!cb.checked;alert('저장하지 못했어요. 다시 시도해 주세요.');});}
 function showRrn(b,id){fetch('/admin/family/'+id+'/rrn').then(function(r){return r.json()}).then(function(j){b.previousElementSibling.textContent=j.rrn||'없음';b.remove();});}</script>
