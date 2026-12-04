@@ -44,3 +44,66 @@ def check():
     if new and cur and new > cur:
         return {"version": new, "notes": _state["notes"]}
     return None
+
+
+# ---- 버튼 하나로 업데이트 (Render '업데이트용 주소' = Deploy Hook) ----
+import re as _re
+HOOK_RE = _re.compile(r"^https://api\.render\.com/deploy/srv-[A-Za-z0-9]+\?key=[A-Za-z0-9_-]+$")
+WAIT = 15 * 60   # 업데이트를 누른 뒤 이만큼은 '업데이트 중'으로 보여 줌
+
+
+def is_team():
+    """팀원 앱인가 (원본 앱은 GitHub에 올리면 저절로 바뀌어서 이 기능이 필요 없어요)"""
+    r = os.environ.get("UPDATE_REPO", "").strip()
+    return bool(r and "/" in r)
+
+
+def clean_hook(url):
+    """붙여 넣은 주소를 정리하고 Render 업데이트 주소가 맞는지 확인 (아니면 빈 문자열)"""
+    u = (url or "").strip().strip('"').strip("'").replace(" ", "")
+    return u if HOOK_RE.match(u) else ""
+
+
+def _db():
+    from . import db
+    return db
+
+
+def hook():
+    return clean_hook(_db().get_setting("deploy_hook") or "")
+
+
+def started_ago():
+    """'지금 업데이트'를 누른 지 몇 초 지났는지 (안 눌렀거나 오래됐으면 None)"""
+    t = _db().get_setting("update_started") or 0
+    try:
+        t = float(t)
+    except (TypeError, ValueError):
+        return None
+    d = time.time() - t
+    return d if 0 <= d < WAIT else None
+
+
+def trigger():
+    """Render에 '최신 버전으로 다시 만들어 줘'라고 요청. 성공하면 True"""
+    h = hook()
+    if not h:
+        return False
+    try:
+        req = urllib.request.Request(h, method="POST", data=b"")
+        with urllib.request.urlopen(req, timeout=12) as r:
+            ok = 200 <= r.status < 300
+    except Exception as e:
+        print("업데이트 요청 실패:", e)
+        ok = False
+    if ok:
+        _db().set_setting("update_started", time.time())
+    return ok
+
+
+def notice():
+    """관리자 화면 맨 위 알림에 쓸 정보 (새 버전이 없으면 None)"""
+    nv = check()
+    if not nv:
+        return None
+    return dict(nv, hook=bool(hook()), busy=started_ago() is not None)

@@ -45,14 +45,14 @@ T = Jinja2Templates(directory=os.path.join(BASE, "templates"))
 import hashlib as _hl
 def _asset_v():
     h = _hl.md5()
-    for f in ("app.css", "lux-auto.css", "lux.css", "send.js", "push.js"):
+    for f in ("app.css", "lux-auto.css", "lux.css", "fonts/fonts.css", "send.js", "push.js"):
         try:
             h.update(open(os.path.join(BASE, "static", f), "rb").read())
         except OSError:
             pass
     return h.hexdigest()[:8]
 T.env.globals["v"] = _asset_v()
-T.env.globals["new_version"] = update.check   # 팀원 앱: 새 버전 알림   # 앱이 바뀔 때마다 디자인 파일을 새로 받게
+T.env.globals["new_version"] = update.notice   # 팀원 앱: 새 버전 알림   # 앱이 바뀔 때마다 디자인 파일을 새로 받게
 T.env.globals.update(ask_new=lambda: db.count_asks_new(), fam_new=lambda: db.count_family_new(), claim_new=lambda: db.count_claims_new(), advisor=ADVISOR, won=report.won, show=report.show)
 db.init()
 
@@ -693,11 +693,14 @@ def page_claims(req: Request):
 def service_worker():
     js = ("self.addEventListener('install',e=>self.skipWaiting());"
           "self.addEventListener('activate',e=>self.clients.claim());"
-          "self.addEventListener('fetch',e=>{});"
+          # 글꼴 파일은 한 번 받으면 폰에 저장해 두고 바로 씀 (글씨가 늦게 바뀌지 않게)
+          "self.addEventListener('fetch',e=>{const u=new URL(e.request.url);"
+          "if(e.request.method!=='GET'||u.origin!==location.origin||!u.pathname.startsWith('/static/fonts/')||!u.pathname.endsWith('.woff2'))return;"
+          "e.respondWith(caches.open('fonts-v1').then(c=>c.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}))))});"
           # 폰 알림 받기 · 누르면 해당 화면 열기
           "self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(_){d={title:'알림',body:e.data?e.data.text():''}}"
-          "e.waitUntil(self.registration.showNotification(d.title||'내 보험',{body:d.body||'',icon:'/static/icon-192.png',"
-          "badge:'/static/icon-192.png',tag:d.tag||undefined,renotify:!!d.tag,data:{url:d.url||'/'}}))});"
+          "e.waitUntil(self.registration.showNotification(d.title||'내 보험',{body:d.body||'',icon:'/static/jk-icon-192.png',"
+          "badge:'/static/jk-icon-192.png',tag:d.tag||undefined,renotify:!!d.tag,data:{url:d.url||'/'}}))});"
           "self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';"
           "e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(ws=>{for(const w of ws){"
           "if(new URL(w.url).pathname===u.split('#')[0].split('?')[0]&&'focus' in w)return w.focus()}return clients.openWindow(u)}))});")
@@ -1157,13 +1160,29 @@ CHECKUP_PICKS = [("MRI", 1, ["뇌 MRI", "뇌 MRA"]),
                  ("초음파", 1, ["갑상선", "하복부 (남·여)", "경동맥", "유방 (여)"])]
 CHECKUP_CENTERS = ["강서센터", "광명센터", "상담하면서 정하기"]
 
+# 치과 할인 예약 문의: 병원, 받고 싶은 치료
+DENTAL_CLINICS = ["마곡 바른약속치과", "강남 원치과", "상담하면서 정하기"]
+DENTAL_CARE = ["임플란트", "충치 치료", "신경 치료", "크라운·인레이", "스케일링", "잇몸 치료", "교정", "미백", "검진만 받고 싶어요"]
+DENTAL_IMPLANT = ["1개", "2개 이상", "아직 몰라요"]
+
+
+@app.get("/benefits/dental", response_class=HTMLResponse)
+def page_dental_ask(req: Request):
+    """치과 할인 예약 문의 (병원 고르고 받을 치료 적어서 담당자에게)"""
+    c = _need_customer(req)
+    if not c:
+        return RedirectResponse("/", 303)
+    return T.TemplateResponse(req, "customer/dental_ask.html", {"c": c, "clinics": DENTAL_CLINICS, "cares": DENTAL_CARE,
+                                                                "implants": DENTAL_IMPLANT, "whens": ASK_WHEN,
+                                                                "tel": re.sub(r"[^0-9]", "", ADVISOR.get("phone", ""))})
+
 
 @app.post("/ask")
 async def post_ask(req: Request):
     f = await req.form()
     g = lambda k: (f.get(k) or "").strip() if isinstance(f.get(k) or "", str) else ""
     kind = g("kind") or "dollar"
-    back = "/p/checkup" if kind == "checkup" else "/p/dollar"
+    back = {"checkup": "/p/checkup", "dental": "/benefits/dental"}.get(kind, "/p/dollar")
     c = _need_customer(req)
     js = "application/json" in req.headers.get("accept", "")
     if not c:
@@ -1178,7 +1197,7 @@ async def post_ask(req: Request):
         return bad("연락받을 휴대폰 번호를 확인해 주세요.")
     when = g("when") if g("when") in ASK_WHEN else "언제든 괜찮아요"
     pretty = f"{d[:3]}-{d[3:-4]}-{d[-4:]}"
-    note = g("note")[:200]
+    note = g("note")[:300]
     base = str(req.base_url).rstrip("/")
     if kind == "checkup":
         center = g("center") if g("center") in CHECKUP_CENTERS else "상담하면서 정하기"
@@ -1198,6 +1217,23 @@ async def post_ask(req: Request):
         body = (f"고객 앱에서 건강검진 신청이 들어왔어요.\n\n고객: {c['name']} ({c.get('birth', '')})\n연락처: {pretty}\n센터: {center}\n" +
                 ("".join(f"  - {x}\n" for x in lines)) + (f"희망 날짜: {date}\n" if date else "") + f"편한 시간: {when}\n" +
                 (f"남긴 말: {note}\n" if note else ""))
+    elif kind == "dental":
+        clinic = g("clinic") if g("clinic") in DENTAL_CLINICS else ""
+        if not clinic:
+            return bad("병원을 골라 주세요.")
+        cares = [x for x in DENTAL_CARE if x in f.getlist("care")]
+        if not cares and not note:
+            return bad("받고 싶은 치료를 고르거나 불편한 곳을 적어 주세요.")
+        imp = g("implant") if "임플란트" in cares and g("implant") in DENTAL_IMPLANT else ""
+        date = g("date")[:10]
+        if date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            date = ""
+        care_txt = ", ".join(x + (f" {imp}" if x == "임플란트" and imp else "") for x in cares)
+        topic, subj = "치과 예약 문의", f"[치과 예약 문의] {c['name']}님 · {clinic}"
+        detail = clinic + (f" · {care_txt}" if care_txt else "") + (f" · 희망일 {date}" if date else "") + f" · 연락: {when}" + (f" · {note}" if note else "")
+        body = (f"고객 앱에서 치과 할인 예약 문의가 들어왔어요.\n\n고객: {c['name']} ({c.get('birth', '')})\n연락처: {pretty}\n병원: {clinic}\n" +
+                (f"받고 싶은 치료: {care_txt}\n" if care_txt else "") + (f"희망 날짜: {date}\n" if date else "") + f"편한 시간: {when}\n" +
+                (f"불편한 곳·남긴 말: {note}\n" if note else ""))
     else:
         amount = g("amount") if g("amount") in ASK_AMOUNTS else "아직 모르겠어요"
         period = g("period") if g("period") in ASK_PERIODS else "상담하면서 정하기"
@@ -1512,7 +1548,9 @@ def admin_settings(req: Request, saved: int = 0, applied: int = -1):
                                                            "nav": "settings", "saved": saved, "applied": applied,
                                                            "insurers": claimpdf.INSURER_NAMES, "lines": db.get_setting("claimlines") or {},
                                                            "msgs": _status_msgs(), "claim_mine": bool(db.get_setting("claim_phone_mine")),
-                                                           "xl_learn": sorted((db.get_setting("xl_learn") or {}).items())})
+                                                           "xl_learn": sorted((db.get_setting("xl_learn") or {}).items()),
+                                                           "team": update.is_team(), "hook_set": bool(update.hook()),
+                                                           "hook_msg": req.query_params.get("hook", ""), "app_ver": update.current()})
 
 
 def _status_msgs():
@@ -1527,6 +1565,36 @@ async def admin_claim_phone(req: Request):
     f = await req.form()
     db.set_setting("claim_phone_mine", f.get("mine") == "1")
     return RedirectResponse("/admin/settings?saved=3#claimphone", 303)
+
+
+@app.post("/admin/settings/deployhook")
+async def admin_deploy_hook(req: Request):
+    """팀원 앱: Render '업데이트용 주소' 저장 / 지우기"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    if f.get("clear"):
+        db.set_setting("deploy_hook", "")
+        return RedirectResponse("/admin/settings?hook=off#deployhook", 303)
+    h = update.clean_hook(f.get("hook", ""))
+    if not h:
+        return RedirectResponse("/admin/settings?hook=bad#deployhook", 303)
+    db.set_setting("deploy_hook", h)
+    return RedirectResponse("/admin/settings?hook=ok#deployhook", 303)
+
+
+@app.post("/admin/update")
+async def admin_update_now(req: Request):
+    """팀원 앱: '지금 업데이트' → Render가 최신 버전을 받아 다시 켬 (3~5분)"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    back = req.headers.get("referer") or "/admin"
+    if not back.startswith(str(req.base_url)):
+        back = "/admin"
+    if update.started_ago() is None:
+        if not update.trigger():
+            return RedirectResponse("/admin/settings?hook=fail#deployhook", 303)
+    return RedirectResponse(back, 303)
 
 
 @app.post("/admin/settings/xl_learn")

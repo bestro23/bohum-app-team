@@ -6,20 +6,19 @@
 <meta name="theme-color" content="#F4EFE6">
 <meta name="robots" content="noindex">
 <title>{% block title %}내 보험{% endblock %} · {{ advisor.name }} {{ advisor.title }}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=DM+Serif+Display:ital@0;1&display=swap">
+<link rel="stylesheet" href="/static/fonts/fonts.css?v={{ v }}">
 <link rel="stylesheet" href="/static/app.css?v={{ v }}">
 <link rel="stylesheet" href="/static/lux-auto.css?v={{ v }}">
 <link rel="stylesheet" href="/static/lux.css?v={{ v }}">
 <link rel="manifest" href="/static/manifest.json">
-<link rel="icon" href="/static/icon.svg">
-<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="icon" href="/static/jk-icon.svg">
+<link rel="apple-touch-icon" href="/static/jk-apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="내 보험">
 </head>
 <body class="lux{% block bodycls %}{% endblock %}">
 <main class="m">
 {% block body %}{% endblock %}
 </main>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
 </body>
 </html>

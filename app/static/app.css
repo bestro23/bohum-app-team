@@ -1,5 +1,4 @@
 /* A4안 · 증권 카드형 — 남색 #14264B, 노랑 #F5C518 */
-@import url('https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap');
 :root{--navy:#14264B;--navy2:#1F3563;--yellow:#F5C518;--bg:#E9EDF4;--ink:#1A2233;--muted:#5A6478;--line:#E6EAF1;
   --warn:#B4500F;--warnbg:#FDEEE3;--okbg:#E3E9F5;--nonebg:#EDF0F5;--hl:#FFF8DD}
 *{box-sizing:border-box}

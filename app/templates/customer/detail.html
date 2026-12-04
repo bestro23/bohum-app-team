@@ -17,7 +17,7 @@
       </summary>
       {% if s.sub %}<div class="muted" style="padding:0 18px 10px;font-size:13px">{{ s.sub }}</div>{% endif %}
       {% for r in s.rows %}
-      <div class="r {{ 'miss' if r.missing and not r.extra }}"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;{{ 'color:#9C8E78' if r.extra }}">{{ r.name }}</span>{% if r.insurer %}<span class="muted" style="font-size:12px">{{ r.insurer }}</span>{% endif %}</div><span style="font-size:15px;font-weight:600;text-align:right;{{ 'color:#8E2F3A' if r.missing and not r.extra }}{{ 'color:#8A96B3;font-weight:500' if r.missing and r.extra }}">{{ r.value }}</span></div>
+      <div class="r {{ 'miss' if r.missing and not r.extra }}"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:500;{{ 'color:#756856' if r.extra }}">{{ r.name }}</span>{% if r.insurer %}<span class="muted" style="font-size:12px">{{ r.insurer }}</span>{% endif %}</div><span style="font-size:15px;font-weight:600;text-align:right;{{ 'color:#8E2F3A' if r.missing and not r.extra }}{{ 'color:#756856;font-weight:500' if r.missing and r.extra }}">{{ r.value }}</span></div>
       {% endfor %}
       <p class="ft">{{ s.note }}{% if s.missing %} 비어 있는 보장은 담당자와 상의해 보세요.{% endif %}</p>
     </details>

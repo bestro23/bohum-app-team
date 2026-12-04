@@ -1,6 +1,35 @@
 {% extends "base_a.html" %}
 {% block title %}설정{% endblock %}
 {% block body %}
+{% if team %}
+<section class="panel upd-set" id="deployhook">
+  <form method="post" action="/admin/settings/deployhook">
+    <h2>앱 업데이트 <span>지금 버전 {{ app_ver }}</span></h2>
+    {% if hook_set %}
+      <p class="ok-line">버튼 하나로 업데이트할 준비가 됐어요 ✓<br><span class="muted">새 버전이 나오면 화면 맨 위 알림에서 <b>지금 업데이트</b>만 누르면 돼요.</span></p>
+    {% else %}
+      <p class="muted">처음 한 번만 설정하면, 다음부터는 새 버전 알림의 <b>지금 업데이트</b> 버튼 하나로 끝나요.</p>
+      <ol class="upd-steps">
+        <li><a href="https://dashboard.render.com" target="_blank" rel="noopener">Render 대시보드</a>에 로그인해요. (컴퓨터에서 하는 게 편해요)</li>
+        <li>내 앱 <b>bohum-app</b>을 눌러요.</li>
+        <li>왼쪽 메뉴에서 <b>Settings</b>를 누르고 아래로 내려 <b>Deploy Hook</b> 칸을 찾아요.</li>
+        <li>칸 오른쪽의 <b>복사 버튼</b>을 눌러요. (https://api.render.com/deploy/srv-… 로 시작하는 주소예요)</li>
+        <li>아래 칸에 붙여 넣고 <b>저장</b>을 눌러요.</li>
+      </ol>
+      <input name="hook" placeholder="https://api.render.com/deploy/srv-..." autocomplete="off" spellcheck="false" aria-label="업데이트용 주소">
+    {% endif %}
+    {% if hook_msg == 'ok' %}<p class="ok-line">저장했어요 ✓</p>
+    {% elif hook_msg == 'bad' %}<p class="err">주소가 맞지 않아요. Render의 Deploy Hook 칸에서 복사 버튼으로 다시 복사해 주세요.</p>
+    {% elif hook_msg == 'fail' %}<p class="err">업데이트 요청이 안 됐어요. 주소가 바뀌었을 수 있으니 <b>지우고 다시 붙여 넣어</b> 주세요.</p>
+    {% elif hook_msg == 'off' %}<p class="muted">지웠어요.</p>{% endif %}
+    <div class="upd-btns">
+      {% if hook_set %}<button class="abtn ghost" type="submit" name="clear" value="1" onclick="return confirm('업데이트용 주소를 지울까요?')">주소 지우기</button>
+      {% else %}<button class="abtn" type="submit">저장</button>{% endif %}
+    </div>
+    <small class="muted">이 주소는 내 앱만 업데이트할 수 있어요. 다른 사람에게 보내지 마세요.</small>
+  </form>
+</section>
+{% endif %}
 <form method="post" action="/admin/settings" style="display:flex;flex-direction:column;gap:22px">
 <div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>권장금액 · 보험사 번호</h1><p class="muted" style="margin:0;font-size:15px">모든 고객의 보장분석 리포트 판정에 쓰이는 기본 권장금액이에요.</p></div>
 <div class="btns"><label style="display:flex;align-items:center;gap:8px;font-size:14px"><input type="checkbox" name="apply_all" value="1" checked style="width:18px;height:18px;accent-color:#2B2418"> 기존 고객에게도 바로 적용</label><button class="abtn" type="submit">저장</button></div></div>

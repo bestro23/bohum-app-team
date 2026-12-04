@@ -4,11 +4,11 @@
 <defs><clipPath id="tc-{{ kind }}"><path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z"/></clipPath></defs>
 <path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z" fill="#fff"/>
 <g clip-path="url(#tc-{{ kind }})">
-{% if kind == 'inlay' %}<path d="M21 8h22v8c0 4-4 7-11 7s-11-3-11-7z" fill="#2F6FE4"/>
-{% elif kind == 'resin' %}<ellipse cx="32" cy="17" rx="5" ry="3.6" fill="#2F6FE4"/>
-{% else %}<rect x="0" y="0" width="64" height="27" fill="#2F6FE4"/><path d="M8 27h48" stroke="#1F57C2" stroke-width="1.6"/>{% endif %}
+{% if kind == 'inlay' %}<path d="M21 8h22v8c0 4-4 7-11 7s-11-3-11-7z" fill="#B8914F"/>
+{% elif kind == 'resin' %}<ellipse cx="32" cy="17" rx="5" ry="3.6" fill="#B8914F"/>
+{% else %}<rect x="0" y="0" width="64" height="27" fill="#B8914F"/><path d="M8 27h48" stroke="#8A6A2F" stroke-width="1.6"/>{% endif %}
 </g>
-<path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z" fill="none" stroke="#8FA6C8" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M21 8c-7 0-11 5.5-11 13 0 7 3 11 4 17 1.2 7.5 2.3 18 6.5 18 4 0 4.3-9.5 6.3-13.5 1-2 2.2-3 5.2-3s4.2 1 5.2 3c2 4 2.3 13.5 6.3 13.5 4.2 0 5.3-10.5 6.5-18 1-6 4-10 4-17 0-7.5-4-13-11-13-5 0-7.2 3-11 3s-6-3-11-3z" fill="none" stroke="#D9C08E" stroke-width="2.2" stroke-linejoin="round"/>
 </svg>{% endmacro %}
 {% block body %}
 <div class="dtp">

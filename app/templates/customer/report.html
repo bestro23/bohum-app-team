@@ -11,7 +11,7 @@
   <div class="tri">
     <div><b style="color:#2B2418">{{ counts['충분'] }}</b><span>충분</span></div>
     <div><b style="color:#8E2F3A">{{ counts['부족'] }}</b><span>부족</span></div>
-    <div><b style="color:#9C8E78">{{ counts['없음'] }}</b><span>없음</span></div>
+    <div><b style="color:#756856">{{ counts['없음'] }}</b><span>없음</span></div>
   </div>
   {% if groups %}
   <table class="cov">
@@ -20,7 +20,7 @@
     {% for g in groups %}
       <tr class="g"><th colspan="4" scope="colgroup">{{ g.name }}</th></tr>
       {% for r in g.rows %}
-      <tr class="{{ 'lack' if r.verdict != '충분' }}"><th scope="row" style="text-align:left;padding-left:12px">{{ r.item }}{% if r.split %}<div style="font-size:11px;font-weight:400;color:#9C8E78;margin-top:2px;line-height:1.4">{{ r.split }}</div>{% endif %}</th><td class="n">{{ r.amount_txt }}</td><td class="n muted">{{ r.rec_txt }}</td><td style="padding-right:12px"><span class="v {{ r.verdict }}">{{ mark(r.verdict) }}{{ r.verdict }}</span></td></tr>
+      <tr class="{{ 'lack' if r.verdict != '충분' }}"><th scope="row" style="text-align:left;padding-left:12px">{{ r.item }}{% if r.split %}<div style="font-size:12px;font-weight:400;color:#756856;margin-top:2px;line-height:1.4">{{ r.split }}</div>{% endif %}</th><td class="n">{{ r.amount_txt }}</td><td class="n muted">{{ r.rec_txt }}</td><td style="padding-right:12px"><span class="v {{ r.verdict }}">{{ mark(r.verdict) }}{{ r.verdict }}</span></td></tr>
       {% endfor %}
     {% endfor %}
     </tbody>
@@ -42,7 +42,7 @@
   <details class="more">
     <summary>기타 보장 {{ extras|length }}개 보기</summary>
     <table class="cov"><tbody>
-    {% for r in extras %}<tr><th scope="row" style="text-align:left;padding-left:12px">{{ r.item }}{% if r.split %}<div style="font-size:11px;font-weight:400;color:#9C8E78;margin-top:2px">{{ r.split }}</div>{% endif %}</th><td class="n" style="padding-right:12px">{{ r.amount_txt }}</td></tr>{% endfor %}
+    {% for r in extras %}<tr><th scope="row" style="text-align:left;padding-left:12px">{{ r.item }}{% if r.split %}<div style="font-size:12px;font-weight:400;color:#756856;margin-top:2px">{{ r.split }}</div>{% endif %}</th><td class="n" style="padding-right:12px">{{ r.amount_txt }}</td></tr>{% endfor %}
     </tbody></table>
   </details>
   {% endif %}

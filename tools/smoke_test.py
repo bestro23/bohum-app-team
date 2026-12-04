@@ -270,7 +270,7 @@ with _db.conn() as cx: cx.execute("UPDATE customers SET updated_at='2024-10-01 1
 sp = a.get("/admin/sales").text; assert "재점검할 고객" in sp and "오래된고객" in sp
 rp = u.get("/report").text
 assert 'id="share"' in rp and 'id="install"' in rp
-assert u.get("/sw.js").status_code == 200 and u.get("/static/icon-192.png").status_code == 200
+assert u.get("/sw.js").status_code == 200 and u.get("/static/jk-icon-192.png").status_code == 200
 print("EXTRA OK")
 
 # ---- 보험사 접수 연락처 ----
@@ -520,6 +520,26 @@ r = u3.post("/ask", data={"kind": "checkup", "center": "광명센터", "phone": 
 _ml.send = _orig
 print("CHECKUP PAGE OK")
 
+# ---- 치과 예약 문의 (고객 혜택 → 병원 고르고 치료 적어서 담당자에게) ----
+_mm.ASKS.clear(); _ml_sent.clear(); _ml.send = lambda subj, body, att=None, *a, **k: _ml_sent.append((subj, body))
+assert 'href="/benefits/dental"' in u3.get("/benefits").text
+dt = u3.get("/benefits/dental").text; assert "마곡 바른약속치과" in dt and "강남 원치과" in dt and 'value="임플란트"' in dt and 'name="kind" value="dental"' in dt
+assert TestClient(app).get("/benefits/dental", follow_redirects=False).headers["location"] == "/"
+r = u3.post("/ask", data={"kind": "dental", "care": "스케일링", "phone": "01022223333"}, headers=J); assert r.status_code == 400 and "병원" in r.json()["err"]
+r = u3.post("/ask", data={"kind": "dental", "clinic": "강남 원치과", "phone": "01022223333"}, headers=J); assert r.status_code == 400 and "치료" in r.json()["err"]
+r = u3.post("/ask", data={"kind": "dental", "clinic": "강남 원치과", "care": ["스케일링", "임플란트", "가짜"], "implant": "2개 이상",
+                          "date": "2026-12-20", "when": "오후", "phone": "010-2222-3333", "note": "어금니가 시려요"}, headers=J)
+assert r.json() == {"ok": True}, r.text
+k0 = _db.list_asks()[0]; assert k0["topic"] == "치과 예약 문의" and k0["detail"] == "강남 원치과 · 임플란트 2개 이상, 스케일링 · 희망일 2026-12-20 · 연락: 오후 · 어금니가 시려요", k0["detail"]
+subj, body = _ml_sent[-1]; assert subj == "[치과 예약 문의] 김예시님 · 강남 원치과" or subj.startswith("[치과 예약 문의]") and "임플란트 2개 이상" in body
+r = u3.post("/ask", data={"kind": "dental", "clinic": "상담하면서 정하기", "note": "검진 먼저", "phone": "01022223333"}, follow_redirects=False)
+assert r.headers["location"] == "/benefits/dental?sent=1"
+_ml.send = _orig
+# 글꼴은 앱 안 파일로 (구글 글꼴 서버 안 씀), 글꼴은 폰에 저장
+assert "fonts.googleapis" not in u3.get("/benefits").text and "/static/fonts/fonts.css" in u3.get("/benefits").text
+assert "fonts-v1" in TestClient(app).get("/sw.js").text and TestClient(app).get("/static/fonts/dmserif-italic.woff2").status_code == 200
+print("DENTAL ASK OK")
+
 # ---- 고객 미팅 장소 주소 ----
 cid1 = _db.list_customers()[0]["id"]
 r = a.post(f"/admin/customer/{cid1}/meet", data={"addr": "  마곡나루역 3번 출구   스타벅스  "}); assert r.json() == {"ok": True, "addr": "마곡나루역 3번 출구 스타벅스"}
@@ -713,10 +733,45 @@ import time
 assert _up.check() is None                                     # UPDATE_REPO 없으면 확인 안 함
 os.environ["UPDATE_REPO"] = "someone/bohum-app-team"
 _up._state.update(at=time.time(), latest="2099.01.01", notes="새 기능 A\n새 기능 B", busy=False)
-h = a.get("/admin").text; assert "새 버전 2099.01.01이 나왔어요" in h and "새 기능 A · 새 기능 B" in h and "Deploy latest commit" in h
+h = a.get("/admin").text; assert "새 버전 2099.01.01이 나왔어요" in h and "새 기능 A · 새 기능 B" in h and "Deploy latest commit" in h and "버튼 하나로 업데이트 설정하기" in h
 _up._state.update(latest=_up.current()); assert "새 버전" not in a.get("/admin").text   # 같은 버전이면 안 보임
+# ---- 버튼 하나로 업데이트 (Render 업데이트용 주소) ----
+assert 'id="deployhook"' in a.get("/admin/settings").text       # 팀원 앱에만 설정 칸
+HOOK = "https://api.render.com/deploy/srv-abc123XYZ?key=Kk_9-zz"
+_up._state.update(latest="2099.01.01")
+h = a.get("/admin").text; assert "버튼 하나로 업데이트 설정하기" in h and "/admin/update" not in h
+for bad in ("https://evil.com/deploy/srv-abc?key=x", "http://api.render.com/deploy/srv-abc?key=x", "https://api.render.com/deploy/srv-abc"):
+    r = a.post("/admin/settings/deployhook", data={"hook": bad}, follow_redirects=False); assert "hook=bad" in r.headers["location"], bad
+assert not _up.hook()
+r = a.post("/admin/settings/deployhook", data={"hook": "  " + HOOK + " "}, follow_redirects=False); assert "hook=ok" in r.headers["location"] and _up.hook() == HOOK
+assert u.post("/admin/settings/deployhook", data={"hook": HOOK}, follow_redirects=False).headers["location"] == "/admin"    # 고객은 못 바꿈
+assert "준비가 됐어요" in a.get("/admin/settings").text
+h = a.get("/admin").text; assert 'action="/admin/update"' in h and "지금 업데이트" in h
+_calls = []
+class _R:
+    status = 200
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+_orig_open = _up.urllib.request.urlopen
+_up.urllib.request.urlopen = lambda req, timeout=0: (_calls.append((req.full_url, req.get_method())), _R())[1]
+assert u.post("/admin/update", follow_redirects=False).headers["location"] == "/admin" and not _calls   # 고객은 못 누름
+r = a.post("/admin/update", headers={"referer": "http://testserver/admin/claims"}, follow_redirects=False)
+assert r.headers["location"] == "http://testserver/admin/claims" and _calls == [(HOOK, "POST")]
+h = a.get("/admin").text; assert "업데이트하는 중이에요" in h and "/admin/update" not in h
+a.post("/admin/update", follow_redirects=False); assert len(_calls) == 1                     # 두 번 눌러도 한 번만
+_db.set_setting("update_started", time.time() - 20 * 60)                                      # 15분 지나도 안 바뀌었으면 다시 누를 수 있음
+assert "지금 업데이트" in a.get("/admin").text
+def _fail(req, timeout=0): raise OSError("404")
+_up.urllib.request.urlopen = _fail
+r = a.post("/admin/update", follow_redirects=False); assert "hook=fail" in r.headers["location"]
+assert "지우고 다시 붙여 넣어" in a.get("/admin/settings?hook=fail").text
+_up.urllib.request.urlopen = _orig_open
+a.post("/admin/settings/deployhook", data={"clear": "1"}); assert not _up.hook()
+_db.set_setting("update_started", 0)
 os.environ.pop("UPDATE_REPO"); _up._state.update(latest="", at=0)
+assert 'id="deployhook"' not in a.get("/admin/settings").text   # 원본 앱엔 안 보임
 print("UPDATE NOTICE OK")
+print("ONE-CLICK UPDATE OK")
 
 # ---- 보장분석 엑셀: 양식이 달라도 읽기 + 고른 연결 기억하기
 import io as _io, openpyxl as _ox
@@ -923,3 +978,8 @@ assert _rp.wait_info({"insurer": "삼성생명", "product": "무배당 종신보
 import zoneinfo as _zi
 assert _rp.today_kst() == _dtw.datetime.now(_zi.ZoneInfo("Asia/Seoul")).date()
 print("WAIT RULES OK")
+
+# 새 디자인이 '체크됨' 같은 상태 표시를 덮어쓰지 않는지 (동의 체크칸이 빈칸으로 보이던 문제)
+_lx = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app/static/lux-auto.css"), encoding="utf-8").read()
+assert _lx.index(".lux .dg-box:checked") > _lx.index(".lux .dg-box{") and "%23F5C518" not in _lx
+print("CHECKBOX STYLE OK")
