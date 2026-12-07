@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import db, report, estimate as est, ai, mailer, claimpdf, excel_import, defaults, backup, banner, push, update, waitalert
+from . import db, report, estimate as est, ai, mailer, claimpdf, excel_import, defaults, backup, banner, push, update, waitalert, season
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 _e = lambda k, d="": (os.environ.get(k, "").strip() if os.environ.get(k, "").strip() not in ("", "-") else d)
@@ -307,7 +307,25 @@ def _report(req, tpl):
     waits = [w for w in (report.wait_info(p, c["coverages"]) for p in c["policies"]) if w]
     waits.sort(key=lambda w: w["dday"])
     return T.TemplateResponse(req, tpl, {"waits": waits, "claim_open": claim_open, "banners": banner.visible(), "c": c, "groups": groups, "counts": counts, "pols": pols, "extras": extras, "prem_total": prem_total, "prem_by": prem_by,
-                                                             "today": report.today_kst()})
+                                                             "today": report.today_kst(), "season": season.cards(c, report.today_kst())})
+
+
+@app.get("/guide/tax", response_class=HTMLResponse)
+def page_tax_guide(req: Request):
+    """연말정산 보험료 공제 안내 (내 보험료와 보험사 바로 전화 포함)"""
+    c = _need_customer(req)
+    if not c:
+        return RedirectResponse("/", 303)
+    phones = db.get_setting("phones") or {}
+    pols, seen = [], set()
+    for p in c["policies"]:
+        if p.get("insurer") and p["insurer"] not in seen:
+            seen.add(p["insurer"])
+            pols.append({"insurer": p["insurer"], "phone": phones.get(p["insurer"], "")})
+    monthly = sum(int(report.to_num(p["premium"]) or 0) for p in c["policies"])
+    d = report.today_kst()
+    return T.TemplateResponse(req, "customer/tax.html", {"c": c, "pols": pols, "monthly": monthly, "yearly": monthly * 12,
+                                                         "year": d.year if d.month >= 7 else d.year - 1})
 
 
 @app.get("/detail", response_class=HTMLResponse)
@@ -552,16 +570,21 @@ def _claim_phone(full):
     return ""
 
 
+def _claim_cust(full):
+    """청구서에 채울 고객 정보"""
+    return dict(name=full["name"], rrn=full["rrn"], phone=full["phone"], address=full["address"],
+                bank=full["bank"], account=full["account"], minor=bool(full["minor"]), c_name=full["c_name"],
+                c_rrn=full["c_rrn"], c_phone=full["c_phone"], c_address=full["c_address"], relation=full["relation"],
+                advisor_phone=_claim_phone(full))
+
+
 def _do_send(req, c, tok):
     t = temp_get(tok)
     full = db.get_customer(c["id"], secrets=True)
     total, lines = _calc(c, t)
     r = t["read"]
     insurers = _claim_insurers(c, t["visit"])
-    cust = dict(name=full["name"], rrn=full["rrn"], phone=full["phone"], address=full["address"],
-                bank=full["bank"], account=full["account"], minor=bool(full["minor"]), c_name=full["c_name"],
-                c_rrn=full["c_rrn"], c_phone=full["c_phone"], c_address=full["c_address"], relation=full["relation"],
-                advisor_phone=_claim_phone(full))
+    cust = _claim_cust(full)
 
     ct = t.get("ct")
     if ct:   # 이번 청구만 계약자가 다름 → 청구서 계약자 칸
@@ -1057,12 +1080,21 @@ def admin_claims(req: Request, st: str = ""):
     if not _admin(req):
         return RedirectResponse("/admin", 303)
     rows = db.list_claims(status=st or None)
+    mine = {}
     for k in rows:
-        k["contacts"] = [db.claim_contact(n.strip()) for n in (k["insurers"] or "").split(",") if n.strip()]
+        cid = k["customer_id"]
+        if cid not in mine:
+            cu = db.get_customer(cid) or {"policies": []}
+            mine[cid] = [n for n in dict.fromkeys(p["insurer"] for p in cu["policies"] if p.get("insurer")) if n in claimpdf.INSURER_NAMES]
+        done = [n.strip() for n in (k["insurers"] or "").split(",") if n.strip()]
+        k["mine"] = [n for n in mine[cid] if n not in done]
+        k["contacts"] = [db.claim_contact(n) for n in done]
         got = db.claim_faxes(k)
         for x in k["contacts"]:
             x["got"] = got.get(x["name"], "")
-    return T.TemplateResponse(req, "admin/claims.html", {"nav": "claims", "rows": rows, "st": st,
+    return T.TemplateResponse(req, "admin/claims.html", {"nav": "claims", "rows": rows, "st": st, "all_ins": claimpdf.INSURER_NAMES,
+                                                         "sent": req.query_params.get("sent", ""), "sent_ins": req.query_params.get("ins", ""),
+                                                         "sent_err": req.query_params.get("err", ""),
                                                          "statuses": db.CLAIM_STATUS, "msgs": _status_msgs()})
 
 
@@ -1085,6 +1117,55 @@ async def admin_claim_update(req: Request, kid: int):
                "접수": "청구서류를 확인하고 있어요."}.get(st, "")
         push.send(f"c{before['customer_id']}", f"청구 진행 상황 · {st}", msg, "/claims", tag=f"claim{kid}")
     return {"ok": True, "new": db.count_claims_new()}
+
+
+@app.post("/admin/claims/{kid}/extra")
+async def admin_claim_extra(req: Request, kid: int):
+    """다른 보험사 청구서: 고른 보험사 청구서·동의서를 고객 정보로 채워 담당자 메일로 (서류 사진은 저장하지 않아서 처음 청구 메일에 있음)"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    ins = (f.get("insurer") or "").strip()
+    k = db.get_claim(kid)
+    back = (req.headers.get("referer") or "/admin/claims").split("#")[0]
+    if not back.startswith(str(req.base_url)):
+        back = "/admin/claims"
+    back = re.sub(r"[?&](sent|ins|err)=[^&]*", "", back)
+    join = "&" if "?" in back else "?"
+    if not k or ins not in claimpdf.INSURER_NAMES:
+        return RedirectResponse(f"{back}{join}sent={kid}&err=ins#k{kid}", 303)
+    full = db.get_customer(k["customer_id"], secrets=True)
+    if not full:
+        return RedirectResponse(f"{back}{join}sent={kid}&err=ins#k{kid}", 303)
+    rrn = full["rrn"] or ""
+    rrn_mask = f"{rrn[:6]}-{rrn[6]}******" if len(rrn) >= 7 else "(관리 화면에 주민번호 없음)"
+    acc_txt = f"{full['bank']} {full['account']} (예금주 {full['name']})" if full["account"] else "미등록"
+    first = (k["created_at"] or "")[:16].replace("-", ".")
+    summary = {"name": full["name"], "received": datetime.datetime.now().strftime("%Y.%m.%d %H:%M"), "rows": [
+        ("고객", f"{full['name']} ({rrn_mask})"), ("연락처", full["phone"] or "-"), ("입금 계좌", acc_txt),
+        ("청구 보험사", ins), ("진료", k["visit"] or "-"),
+        ("처음 청구", f"{first} · {k['insurers'] or '-'}"),
+        ("서류 사진", f"{first}에 받은 청구 메일에 있어요 (사진은 서버에 저장하지 않아요)")]}
+    try:
+        pdf = claimpdf.build_claim_pdf(summary, _claim_cust(full), [ins], [])
+    except Exception as e:
+        print("추가 청구서 만들기 실패:", e)
+        return RedirectResponse(f"{back}{join}sent={kid}&err=pdf#k{kid}", 303)
+    body = "\n".join([f"고객: {full['name']} ({rrn_mask})", f"연락처: {full['phone'] or '-'}", f"입금 계좌: {acc_txt}",
+                      f"진료: {k['visit'] or '-'}", f"추가로 청구할 보험사: {ins}", "",
+                      "[보험사 접수]", *_contact_lines([ins]), "",
+                      f"영수증·진단서 사진은 {first}에 받은 청구 메일에 있어요. 함께 보내 주세요.",
+                      "서명란과 사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비워 두었습니다."])
+    try:
+        mailer.send(f"[추가 청구서] {full['name']} · {ins} · {(k['visit'] or '')[:30]}", body,
+                    [(f"{full['name']}_{ins}_청구서.pdf", pdf, "application/pdf")])
+    except Exception as e:
+        print("추가 청구서 메일 실패:", e)
+        return RedirectResponse(f"{back}{join}sent={kid}&err=mail#k{kid}", 303)
+    names = [n.strip() for n in (k["insurers"] or "").split(",") if n.strip()]
+    if ins not in names:
+        db.set_claim_insurers(kid, ", ".join(names + [ins]))
+    return RedirectResponse(f"{back}{join}sent={kid}&ins={urllib.parse.quote(ins)}#k{kid}", 303)
 
 
 @app.post("/admin/customer/{cid}/memo")

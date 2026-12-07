@@ -62,6 +62,11 @@ def check(day=None):
                 sent[key] = day.isoformat()
                 n += 1
     db.set_setting("wait_sent", sent)
+    try:      # 계절 안내 (검진 대상 · 연말정산)
+        from . import season
+        n += season.check(day)
+    except Exception as ex:
+        print("계절 알림 실패:", ex)
     return n
 
 

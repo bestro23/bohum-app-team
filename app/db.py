@@ -606,6 +606,12 @@ def set_claim_mail(kid, msg):
         c.execute("UPDATE claims SET mail=? WHERE id=?", (msg, kid))
 
 
+def set_claim_insurers(kid, insurers):
+    """청구에 보험사 추가 (다른 보험사 청구서를 보냈을 때)"""
+    with conn() as c:
+        c.execute("UPDATE claims SET insurers=?, updated_at=? WHERE id=?", (insurers, now(), kid))
+
+
 def update_claim(kid, status, paid, note):
     with conn() as c:
         c.execute("UPDATE claims SET status=?, paid=?, admin_note=?, updated_at=? WHERE id=?", (status, paid, note, now(), kid))

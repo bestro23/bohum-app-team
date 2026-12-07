@@ -6,30 +6,58 @@
   <a href="/admin/claims" class="{{ 'on' if not st }}">전체</a>
   {% for s in statuses %}<a href="/admin/claims?st={{ s|urlencode }}" class="{{ 'on' if st==s }}">{{ s }}</a>{% endfor %}
 </nav>
-<section class="panel"><div class="scroll">
-<table class="tbl nw ktbl">
-  <thead><tr><th>보낸 날</th><th>고객</th><th>진료</th><th>보험사</th><th>예상 금액</th><th>상태</th><th>받은 금액</th><th>고객에게 보일 안내</th><th><span class="sr">안내 문자 · 저장 상태</span></th></tr></thead>
-  <tbody>
-  {% for k in rows %}
-  <tr data-id="{{ k.id }}">
-    <td class="muted" style="font-size:13px">{{ k.created_at[5:10]|replace('-','.') }}<br>{{ k.created_at[11:16] }}</td>
-    <td><a href="/admin/customer/{{ k.customer_id }}" style="font-weight:600;text-decoration:none">{{ k.name }}</a>{% if k.mail %}<div title="서류가 메일로 오지 않았어요. 고객에게 다시 보내 달라고 해 주세요." style="margin-top:3px;font-size:11px;font-weight:700;color:#fff;background:#B4500F;border-radius:5px;padding:2px 6px;display:inline-block">메일 못 받음</div>{% endif %}</td>
-    <td class="kvis" style="font-size:14px">{{ k.visit or '-' }}</td>
-    <td class="kins">{% for x in k.contacts %}<div class="ct"><b>{{ x.name }}</b>
-      {% if x.tel %}<a class="abtn ghost tel" href="tel:{{ x.tel|replace('-','') }}" title="{{ x.how }}">☎ {{ x.tel }}</a>{% endif %}
-      {% if x.fax %}<span class="fx">팩스 {{ x.fax }}</span>{% elif x.got %}<span class="fx gotfax">고객이 받은 팩스 {{ x.got }}</span>{% elif x.need_call %}<span class="fx needcall" title="고객 앱에서 고객에게 전화해서 받도록 안내했어요">고객 팩스번호 받는 중</span>{% endif %}</div>
-    {% else %}-{% endfor %}</td>
-    <td style="font-size:14px">{{ "{:,}원".format(k.estimate) if k.estimate is not none else '-' }}</td>
-    <td><select name="status" class="cst" aria-label="{{ k.name }} 청구 상태">{% for s in statuses %}<option {{ 'selected' if s==k.status }}>{{ s }}</option>{% endfor %}</select></td>
-    <td><input name="paid" inputmode="numeric" value="{{ '{:,}'.format(k.paid) if k.paid is not none else '' }}" placeholder="0" style="width:88px;height:36px;text-align:right" aria-label="받은 금액"></td>
-    <td><input name="note" value="{{ k.admin_note }}" placeholder="예) 영수증 원본 추가 필요" style="width:150px;height:36px" aria-label="고객에게 보일 안내"></td>
-    <td class="msgc" data-l=""><button type="button" class="abtn ghost sm kmsg" data-name="{{ k.name }}" data-ins="{{ k.insurers or '' }}" data-visit="{{ k.visit or '' }}">안내 문자 복사</button><span class="sv muted" style="font-size:12px"></span></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="9" style="padding:40px;text-align:center;white-space:normal" class="muted">{{ '이 상태의 청구가 없어요.' if st else '아직 앱으로 들어온 청구가 없어요.' }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></div></section>
+{% set SC = {"접수": "s-new", "보험사 청구": "s-sent", "서류 보완": "s-fix", "지급 완료": "s-paid", "부지급": "s-no"} %}
+<div class="kc-list">
+{% for k in rows %}
+<article class="kc {{ SC.get(k.status, '') }}" data-id="{{ k.id }}" id="k{{ k.id }}">
+  <header class="kc-h">
+    <div class="kc-who">
+      <a href="/admin/customer/{{ k.customer_id }}">{{ k.name }}</a>
+      <span class="kc-st">{{ k.status }}</span>
+      {% if k.mail %}<span class="kc-warn" title="서류가 메일로 오지 않았어요. 고객에게 다시 보내 달라고 해 주세요.">메일 못 받음</span>{% endif %}
+    </div>
+    <time>{{ k.created_at[5:10]|replace('-','.') }} {{ k.created_at[11:16] }}</time>
+  </header>
+  <p class="kc-vis">{{ k.visit or '진료 내용 없음' }}{% if k.estimate is not none %}<span>예상 <b>{{ "{:,}".format(k.estimate) }}</b>원</span>{% endif %}</p>
+
+  <div class="kc-ins">
+    {% for x in k.contacts %}<div class="kc-ct">
+      <b>{{ x.name }}</b>
+      <span class="kc-fx">{% if x.fax %}팩스 {{ x.fax }}{% elif x.got %}<em class="ok">고객이 받은 팩스 {{ x.got }}</em>{% elif x.need_call %}<em class="wait" title="고객 앱에서 고객에게 전화해서 받도록 안내했어요">고객이 팩스번호 받는 중</em>{% endif %}</span>
+      {% if x.tel %}<a class="kc-tel" href="tel:{{ x.tel|replace('-','') }}" title="{{ x.how }}" aria-label="{{ x.name }} 청구 전화 {{ x.tel }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg>{{ x.tel }}</a>{% endif %}
+    </div>{% else %}<p class="muted kc-none">청구할 보험사를 찾지 못했어요.</p>{% endfor %}
+    {% if sent == k.id|string %}
+      {% if sent_err %}<p class="kc-msg err" role="alert">{{ {"ins": "보험사를 다시 골라 주세요.", "pdf": "청구서를 만들지 못했어요. 고객 정보(주민번호·계좌)를 확인해 주세요.", "mail": "메일을 보내지 못했어요. 설정의 Gmail을 확인해 주세요."}.get(sent_err, "보내지 못했어요.") }}</p>
+      {% else %}<p class="kc-msg ok" role="status">{{ sent_ins }} 청구서를 메일로 보냈어요 ✓</p>{% endif %}
+    {% endif %}
+    <details class="kc-more"{% if sent == k.id|string and sent_err %} open{% endif %}>
+      <summary>+ 다른 보험사 청구서 받기</summary>
+      <form method="post" action="/admin/claims/{{ k.id }}/extra" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='만드는 중…'">
+        <select name="insurer" required aria-label="청구할 보험사">
+          <option value="">보험사 고르기</option>
+          {% if k.mine %}<optgroup label="이 고객이 가입한 보험사">{% for n in k.mine %}<option>{{ n }}</option>{% endfor %}</optgroup>{% endif %}
+          <optgroup label="전체 보험사">{% for n in all_ins %}<option>{{ n }}</option>{% endfor %}</optgroup>
+        </select>
+        <button class="abtn" type="submit">청구서 메일로 받기</button>
+      </form>
+      <small class="muted">고객 정보가 채워진 청구서·동의서가 내 메일로 와요. 영수증 사진은 처음 청구 메일에 있어요.</small>
+    </details>
+  </div>
+
+  <div class="kc-f">
+    <label class="kc-l">상태<select name="status" class="cst">{% for s in statuses %}<option {{ 'selected' if s==k.status }}>{{ s }}</option>{% endfor %}</select></label>
+    <label class="kc-l">받은 금액<span class="kc-won"><input name="paid" inputmode="numeric" value="{{ '{:,}'.format(k.paid) if k.paid is not none else '' }}" placeholder="0"><i>원</i></span></label>
+    <label class="kc-l wide">고객에게 보일 안내<input name="note" value="{{ k.admin_note }}" placeholder="예) 영수증 원본이 더 필요해요"></label>
+  </div>
+  <footer class="kc-ft">
+    <span class="sv muted" aria-live="polite"></span>
+    <button type="button" class="abtn ghost sm kmsg" data-name="{{ k.name }}" data-ins="{{ k.insurers or '' }}" data-visit="{{ k.visit or '' }}">안내 문자 복사</button>
+  </footer>
+</article>
+{% else %}
+<p class="kc-empty muted">{{ '이 상태의 청구가 없어요.' if st else '아직 앱으로 들어온 청구가 없어요.' }}</p>
+{% endfor %}
+</div>
 <script>
 var MSGS = {{ msgs|tojson }}, ADV = {{ {"name": (advisor.name ~ ' ' ~ advisor.title)|trim, "phone": advisor.phone}|tojson }};
 function claimMsg(tr){
@@ -43,14 +71,14 @@ function copyText(t, btn){
   var old = function(){ var a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly',''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); var d = false; try { d = document.execCommand('copy'); } catch(e) {} a.remove(); d ? ok() : prompt('아래 문구를 복사하세요', t); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, old); else old();
 }
-document.querySelectorAll('.kmsg').forEach(function(b){ b.addEventListener('click', function(){ copyText(claimMsg(b.closest('tr')), b); }); });
-document.querySelectorAll('tr[data-id]').forEach(function(tr){
+document.querySelectorAll('.kmsg').forEach(function(b){ b.addEventListener('click', function(){ copyText(claimMsg(b.closest('[data-id]')), b); }); });
+document.querySelectorAll('.kc[data-id]').forEach(function(tr){
   var t;function save(){var b=new URLSearchParams();['status','paid','note'].forEach(function(n){b.set(n,tr.querySelector('[name='+n+']').value)});
     var sv=tr.querySelector('.sv');sv.textContent='저장 중';
-    fetch('/admin/claims/'+tr.dataset.id,{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){sv.textContent='저장됨';
+    fetch('/admin/claims/'+tr.dataset.id,{method:'POST',body:b}).then(function(r){return r.json()}).then(function(j){sv.textContent='저장했어요 ✓';
       var bd=document.querySelector('a[href="/admin/claims"] .nb');if(bd){if(j.new){bd.textContent=j.new}else{bd.remove()}}}).catch(function(){sv.textContent='실패';});}
-  tr.querySelector('select').addEventListener('change',save);
-  tr.querySelectorAll('input').forEach(function(i){i.addEventListener('input',function(){if(i.name==='paid'){var d=i.value.replace(/[^0-9]/g,'');i.value=d?Number(d).toLocaleString('ko-KR'):'';}clearTimeout(t);t=setTimeout(save,700);});});
+  tr.querySelector('select[name=status]').addEventListener('change',function(){var st=this.value,M={'접수':'s-new','보험사 청구':'s-sent','서류 보완':'s-fix','지급 완료':'s-paid','부지급':'s-no'};tr.className='kc '+(M[st]||'');tr.querySelector('.kc-st').textContent=st;save();});
+  tr.querySelectorAll('.kc-f input').forEach(function(i){i.addEventListener('input',function(){if(i.name==='paid'){var d=i.value.replace(/[^0-9]/g,'');i.value=d?Number(d).toLocaleString('ko-KR'):'';}clearTimeout(t);t=setTimeout(save,700);});});
 });
 </script>
 {% endblock %}

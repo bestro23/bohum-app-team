@@ -280,7 +280,7 @@ k = _db.claim_contact("현대해상"); assert not k["need_call"]
 from app.main import _contact_lines
 assert "전화해서 팩스번호 받기" in _contact_lines(["삼성생명"])[0]
 with _db.conn() as cx: cx.execute("UPDATE claims SET insurers='삼성생명, 라이나생명' WHERE id=(SELECT MAX(id) FROM claims)")
-ac = a.get("/admin/claims").text; assert 'href="tel:15774118"' in ac and "고객 팩스번호 받는 중" in ac and "팩스 02-6944-1200" in ac
+ac = a.get("/admin/claims").text; assert 'href="tel:15774118"' in ac and "고객이 팩스번호 받는 중" in ac and "팩스 02-6944-1200" in ac
 st = a.get("/admin/settings").text; assert "보험금 접수 연락처" in st and "1577-4118" in st
 print("CLAIMLINE OK")
 
@@ -540,6 +540,54 @@ assert "fonts.googleapis" not in u3.get("/benefits").text and "/static/fonts/fon
 assert "fonts-v1" in TestClient(app).get("/sw.js").text and TestClient(app).get("/static/fonts/dmserif-italic.woff2").status_code == 200
 print("DENTAL ASK OK")
 
+# ---- 청구 관리: 다른 보험사 청구서 받기 ----
+from app.claimpdf import INSURER_NAMES as claimpdf_names
+_k = _db.list_claims()[0]; _kid = _k["id"]
+_sent2 = []; _ml.send = lambda subj, body, att=None, *x, **kw: _sent2.append((subj, body, att))
+ac = a.get("/admin/claims").text
+assert f'action="/admin/claims/{_kid}/extra"' in ac and "다른 보험사 청구서 받기" in ac and "전체 보험사" in ac and 'class="kc ' in ac
+r = a.post(f"/admin/claims/{_kid}/extra", data={"insurer": "없는보험사"}, follow_redirects=False); assert "err=ins" in r.headers["location"] and not _sent2
+assert u.post(f"/admin/claims/{_kid}/extra", data={"insurer": "현대해상"}, follow_redirects=False).headers["location"] == "/admin" and not _sent2   # 고객은 못 씀
+_new = next(n for n in claimpdf_names if n not in (_k["insurers"] or ""))
+r = a.post(f"/admin/claims/{_kid}/extra", data={"insurer": _new}, headers={"referer": "http://testserver/admin/claims?st=x&sent=9"}, follow_redirects=False)
+loc = r.headers["location"]; assert loc.startswith("http://testserver/admin/claims?st=x&sent=" + str(_kid)) and f"#k{_kid}" in loc and "sent=9" not in loc, loc
+subj, body, att = _sent2[-1]
+assert subj.startswith("[추가 청구서]") and _new in subj and att[0][0].endswith("_청구서.pdf") and att[0][1][:4] == b"%PDF" and "받은 청구 메일에 있어요" in body
+assert _new in _db.get_claim(_kid)["insurers"]
+a.post(f"/admin/claims/{_kid}/extra", data={"insurer": _new}); assert _db.get_claim(_kid)["insurers"].count(_new) == 1    # 두 번 보내도 한 번만 추가
+assert f"{_new} 청구서를 메일로 보냈어요" in a.get(f"/admin/claims?sent={_kid}&ins={_new}").text
+def _boom(*x, **kw): raise OSError("smtp")
+_ml.send = _boom
+assert "err=mail" in a.post(f"/admin/claims/{_kid}/extra", data={"insurer": _new}, follow_redirects=False).headers["location"]
+_ml.send = _orig
+print("CLAIM EXTRA INSURER OK")
+
+# ---- 계절 안내: 국가건강검진 대상 · 연말정산 ----
+import datetime as _dt
+from app import season as _se
+assert _se.checkup_target("19850314", 2027) and not _se.checkup_target("19850314", 2026)       # 홀수 해 출생 → 홀수 해 대상
+assert _se.checkup_target("1986.05.01", 2026) and not _se.checkup_target("20080101", 2026)    # 만 20세 미만은 아님
+assert not _se.checkup_target("", 2026) and not _se.checkup_target("abc", 2026)
+_c85 = {"birth": "19850314"}
+t = lambda d: [x["href"] for x in _se.cards(_c85, _dt.date.fromisoformat(d))]
+assert t("2026-12-05") == ["/guide/tax"] and t("2027-01-12") == ["/guide/tax", "/benefits#checkup"]
+assert t("2027-06-01") == [] and t("2027-10-01") == ["/benefits#checkup"] and t("2027-03-01") == ["/benefits#checkup"]
+assert "2026년에 낸 보험료" in _se.cards(_c85, _dt.date(2027, 1, 20))[0]["sub"]                 # 1월엔 작년 귀속
+assert [k for k, *_ in _se.due(_dt.date(2027, 1, 14))] == ["checkup|2027"] and [k for k, *_ in _se.due(_dt.date(2027, 1, 15))] == ["tax|2027"] and _se.due(_dt.date(2027, 1, 25)) == []
+_pushes = []; _orig_ps = _se.push.send
+_se.push.send = lambda who, title, body="", url="/", tag=None, **k: (_pushes.append((who, title, url)), 1)[1]
+_db.set_setting("season_sent", {})
+_se.check(_dt.date(2027, 1, 12)); _n1 = len(_pushes)
+_se.check(_dt.date(2027, 1, 13)); assert len(_pushes) == _n1                                     # 한 번만
+assert all(u == "/benefits#checkup" and "대상" in tt for _, tt, u in _pushes)
+assert all(_se.checkup_target(_db.get_customer(int(w[1:]))["birth"], 2027) for w, *_ in _pushes)    # 대상 고객에게만
+_pushes.clear(); _se.check(_dt.date(2027, 1, 16)); assert _pushes and all(u == "/guide/tax" for *_, u in _pushes)
+assert len(_pushes) == len(_db.list_customers())                                                    # 연말정산은 모두에게
+_se.push.send = _orig_ps; _db.set_setting("season_sent", {})
+tg = u3.get("/guide/tax").text; assert "최대 12만원" in tg and "납입증명서" in tg and "100만원" in tg and "경정청구" in tg
+assert TestClient(app).get("/guide/tax", follow_redirects=False).headers["location"] == "/"
+print("SEASON OK")
+
 # ---- 고객 미팅 장소 주소 ----
 cid1 = _db.list_customers()[0]["id"]
 r = a.post(f"/admin/customer/{cid1}/meet", data={"addr": "  마곡나루역 3번 출구   스타벅스  "}); assert r.json() == {"ok": True, "addr": "마곡나루역 3번 출구 스타벅스"}
@@ -740,6 +788,7 @@ assert 'id="deployhook"' in a.get("/admin/settings").text       # 팀원 앱에�
 HOOK = "https://api.render.com/deploy/srv-abc123XYZ?key=Kk_9-zz"
 _up._state.update(latest="2099.01.01")
 h = a.get("/admin").text; assert "버튼 하나로 업데이트 설정하기" in h and "/admin/update" not in h
+assert 'id="updpop"' in h and "upd-later" in h and "2099.01.01" in h.split('id="updpop"')[1][:400]   # 새 버전 팝업
 for bad in ("https://evil.com/deploy/srv-abc?key=x", "http://api.render.com/deploy/srv-abc?key=x", "https://api.render.com/deploy/srv-abc"):
     r = a.post("/admin/settings/deployhook", data={"hook": bad}, follow_redirects=False); assert "hook=bad" in r.headers["location"], bad
 assert not _up.hook()
@@ -757,7 +806,7 @@ _up.urllib.request.urlopen = lambda req, timeout=0: (_calls.append((req.full_url
 assert u.post("/admin/update", follow_redirects=False).headers["location"] == "/admin" and not _calls   # 고객은 못 누름
 r = a.post("/admin/update", headers={"referer": "http://testserver/admin/claims"}, follow_redirects=False)
 assert r.headers["location"] == "http://testserver/admin/claims" and _calls == [(HOOK, "POST")]
-h = a.get("/admin").text; assert "업데이트하는 중이에요" in h and "/admin/update" not in h
+h = a.get("/admin").text; assert "업데이트하는 중이에요" in h and "/admin/update" not in h and 'id="updpop"' not in h   # 업데이트 중엔 팝업 없음
 a.post("/admin/update", follow_redirects=False); assert len(_calls) == 1                     # 두 번 눌러도 한 번만
 _db.set_setting("update_started", time.time() - 20 * 60)                                      # 15분 지나도 안 바뀌었으면 다시 누를 수 있음
 assert "지금 업데이트" in a.get("/admin").text
@@ -769,8 +818,15 @@ _up.urllib.request.urlopen = _orig_open
 a.post("/admin/settings/deployhook", data={"clear": "1"}); assert not _up.hook()
 _db.set_setting("update_started", 0)
 os.environ.pop("UPDATE_REPO"); _up._state.update(latest="", at=0)
-assert 'id="deployhook"' not in a.get("/admin/settings").text   # 원본 앱엔 안 보임
+assert 'id="deployhook"' not in a.get("/admin/settings").text and 'id="updpop"' not in a.get("/admin").text   # 원본 앱엔 안 보임
 print("UPDATE NOTICE OK")
+_ch = "# 바뀐 내용\n\n## 2026.12.17\n- 새 기능 A: 설명 A\n- 새 기능 B (설명 B)\n\n## 2026.12.16\n- 새 기능 C\n- 묶음 (12.11~12.12 내용 포함)\n\n## 2026.12.13\n- 옛 기능\n"
+_it = _up.new_items(_ch, "2026.12.13")
+assert [(i["ver"], i["title"], i["detail"]) for i in _it] == [("2026.12.17", "새 기능 A", "설명 A"), ("2026.12.17", "새 기능 B", "설명 B"), ("2026.12.16", "새 기능 C", ""), ("2026.12.16", "묶음", "")], _it
+assert _up.new_items(_ch, "2026.12.17") == [] and _up.new_items("", "2026.12.13") == []
+os.environ["UPDATE_REPO"] = "bestro23/bohum-app-team"; _up._state.update(latest="2099.01.01", at=time.time(), changes=_ch.replace("2026.12.17", "2099.01.02").replace("2026.12.16", "2099.01.01"))
+h = a.get("/admin").text; assert "새 기능 4가지" in h and 'class="upd-list"' in h and "설명 A" in h and "옛 기능" not in h
+os.environ.pop("UPDATE_REPO"); _up._state.update(latest="", at=0, changes="")
 print("ONE-CLICK UPDATE OK")
 
 # ---- 보장분석 엑셀: 양식이 달라도 읽기 + 고른 연결 기억하기

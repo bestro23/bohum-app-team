@@ -3,7 +3,7 @@ UPDATE_REPO 가 없으면(원본 앱) 아무것도 안 함. 확인은 6시간에
 import os, threading, time, urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_state = {"at": 0, "latest": "", "notes": "", "busy": False}
+_state = {"at": 0, "latest": "", "notes": "", "changes": "", "busy": False}
 
 
 def current():
@@ -17,15 +17,15 @@ def _fetch(repo):
     base = f"https://raw.githubusercontent.com/{repo}/main/"
     try:
         v = urllib.request.urlopen(base + "VERSION", timeout=6).read().decode().strip()
-        notes = ""
+        notes, ch = "", ""
         try:
-            ch = urllib.request.urlopen(base + "CHANGES.md", timeout=6).read().decode()
+            ch = urllib.request.urlopen(base + "CHANGES.md", timeout=6).read().decode()[:40000]
             sec = ch.split("\n## ")[1] if "\n## " in ch else ""
             notes = "\n".join(l[2:].strip() for l in sec.splitlines()[1:] if l.startswith("- "))[:600]
         except Exception:
             pass
         if len(v) <= 20:
-            _state.update(latest=v, notes=notes)
+            _state.update(latest=v, notes=notes, changes=ch)
     except Exception as e:
         print("새 버전 확인 실패:", e)
     finally:
@@ -42,8 +42,43 @@ def check():
         threading.Thread(target=_fetch, args=(repo,), daemon=True).start()
     cur, new = current(), _state["latest"]
     if new and cur and new > cur:
-        return {"version": new, "notes": _state["notes"]}
+        items = new_items(_state.get("changes", ""), cur)
+        notes = "\n".join(i["title"] for i in items) or _state["notes"]
+        return {"version": new, "notes": notes, "feats": items, "since": cur}
     return None
+
+
+def _split(line):
+    """'제목: 설명' / '제목 (설명)' → (제목, 설명)"""
+    t = line.strip()
+    if ":" in t[:40]:
+        a, b = t.split(":", 1)
+        return a.strip(), b.strip()
+    if " (" in t and t.endswith(")"):
+        a, b = t.split(" (", 1)
+        return a.strip(), b[:-1].strip()
+    return t, ""
+
+
+def new_items(changes, cur):
+    """바뀐 내용(CHANGES.md)에서 지금 버전보다 새 버전의 항목만 (최신 버전부터)"""
+    out, seen = [], set()
+    for sec in (changes or "").split("\n## ")[1:]:
+        lines = sec.splitlines()
+        ver = lines[0].strip() if lines else ""
+        if not ver or not cur or ver <= cur:
+            continue
+        for l in lines[1:]:
+            if not l.startswith("- "):
+                continue
+            title, detail = _split(l[2:])
+            if "내용 포함" in detail or title in seen:     # '(12.11~12.12 내용 포함)' 같은 묶음 표시는 빼기
+                detail = "" if "내용 포함" in detail else detail
+                if title in seen:
+                    continue
+            seen.add(title)
+            out.append({"ver": ver, "title": title[:60], "detail": detail[:140]})
+    return out[:30]
 
 
 # ---- 버튼 하나로 업데이트 (Render '업데이트용 주소' = Deploy Hook) ----

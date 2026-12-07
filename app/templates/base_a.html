@@ -24,7 +24,39 @@
     <a href="/logout" target="_blank" rel="noopener" class="custlink">고객 앱 열기<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr">(새 탭)</span></a>
     <div class="me"><div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">{{ advisor.name }} {{ advisor.title }}</span>{% if advisor.team %}<span class="tm">{{ advisor.team }}</span>{% endif %}</div><a href="/admin/logout">로그아웃</a></div>
   </aside>
-  <main class="main">{% set nv = new_version() %}{% if nv %}<div class="upd" role="status"><div><b>{% if nv.busy %}새 버전 {{ nv.version }}으로 업데이트하는 중이에요{% else %}새 버전 {{ nv.version }}이 나왔어요{% endif %}</b>{% if nv.busy %}<span>3~5분 뒤 새로고침하면 바뀌어 있어요. 그동안 앱이 잠깐 멈출 수 있어요.</span>{% elif nv.notes %}<span>{{ nv.notes.split('\n')|join(' · ') }}</span>{% endif %}</div>{% if nv.busy %}<a class="abtn ghost" href="">새로고침</a>{% elif nv.hook %}<form method="post" action="/admin/update" style="margin:0" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='요청하는 중…'"><button class="abtn" type="submit">지금 업데이트</button></form>{% else %}<a class="abtn" href="/admin/settings#deployhook">버튼 하나로 업데이트 설정하기</a><details><summary>지금 바로 하려면</summary><ol><li><a href="https://dashboard.render.com" target="_blank" rel="noopener">Render</a>에 로그인해요.</li><li>내 앱(bohum-app)을 누르고 오른쪽 위 <b>Manual Deploy → Deploy latest commit</b>을 눌러요.</li><li>3~5분 뒤 새로고침하면 끝이에요. 고객 정보와 설정은 그대로예요.</li></ol></details>{% endif %}</div>{% endif %}{% block body %}{% endblock %}</main>
+  <main class="main">{% set nv = new_version() %}{% if nv %}<div class="upd" role="status"><div><b>{% if nv.busy %}새 버전 {{ nv.version }}으로 업데이트하는 중이에요{% else %}새 버전 {{ nv.version }}이 나왔어요{% endif %}</b>{% if nv.busy %}<span>3~5분 뒤 새로고침하면 바뀌어 있어요. 그동안 앱이 잠깐 멈출 수 있어요.</span>{% elif nv.feats %}<span>새 기능 {{ nv.feats|length }}가지 · {{ nv.feats[:2]|map(attribute='title')|join(' · ') }}{% if nv.feats|length > 2 %} 외{% endif %}</span>{% elif nv.notes %}<span>{{ nv.notes.split('\n')|join(' · ') }}</span>{% endif %}</div>{% if nv.busy %}<a class="abtn ghost" href="">새로고침</a>{% elif nv.hook %}<form method="post" action="/admin/update" style="margin:0" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='요청하는 중…'"><button class="abtn" type="submit">지금 업데이트</button></form>{% else %}<a class="abtn" href="/admin/settings#deployhook">버튼 하나로 업데이트 설정하기</a><details><summary>지금 바로 하려면</summary><ol><li><a href="https://dashboard.render.com" target="_blank" rel="noopener">Render</a>에 로그인해요.</li><li>내 앱(bohum-app)을 누르고 오른쪽 위 <b>Manual Deploy → Deploy latest commit</b>을 눌러요.</li><li>3~5분 뒤 새로고침하면 끝이에요. 고객 정보와 설정은 그대로예요.</li></ol></details>{% endif %}</div>{% endif %}{% block body %}{% endblock %}</main>
+{% if nv and not nv.busy %}
+<dialog class="upd-pop" id="updpop" aria-labelledby="updpop-t">
+  <span class="md" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg></span>
+  <h2 id="updpop-t">새 버전 {{ nv.version }}이 나왔어요</h2>
+  {% if nv.feats %}
+  <p class="upd-sub">지금 쓰시는 {{ nv.since }} 버전 이후 <b>{{ nv.feats|length }}가지</b>가 새로 생겼어요</p>
+  <ul class="upd-list">{% for i in nv.feats %}<li{% if loop.index > 5 %} class="more" hidden{% endif %}><b>{{ i.title }}</b>{% if i.detail %}<span>{{ i.detail }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% if nv.feats|length > 5 %}<button type="button" class="upd-all" onclick="this.previousElementSibling.querySelectorAll('.more').forEach(function(x){x.hidden=false});this.remove()">{{ nv.feats|length - 5 }}가지 모두 보기</button>{% endif %}
+  {% elif nv.notes %}<ul>{% for n in nv.notes.split('\n')[:5] if n %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+  <p class="muted">3~5분이면 끝나요. 고객 정보와 설정은 그대로예요.</p>
+  <div class="btns">
+    {% if nv.hook %}<form method="post" action="/admin/update" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='요청하는 중…'"><button class="abtn" type="submit">지금 업데이트</button></form>
+    {% else %}<a class="abtn" href="/admin/settings#deployhook">버튼 하나로 업데이트 설정하기</a>{% endif %}
+    <button class="abtn ghost" type="button" data-later>나중에</button>
+  </div>
+  {% if not nv.hook %}<small class="muted">처음 한 번만 설정하면 다음부터는 이 창에서 바로 업데이트돼요.</small>{% endif %}
+</dialog>
+<script>
+(function(){
+  var d=document.getElementById('updpop'); if(!d||!d.showModal) return;
+  var key='upd-later', mark='{{ nv.version }}|'+new Date().toDateString(), seen='';
+  try{ seen=localStorage.getItem(key)||''; }catch(e){}
+  if(seen===mark || location.hash==='#deployhook') return;     /* '나중에' 누른 날은 다시 안 띄움 */
+  function later(){ try{ localStorage.setItem(key,mark); }catch(e){} d.close(); }
+  d.querySelector('[data-later]').onclick=later;
+  d.addEventListener('cancel',function(){ try{ localStorage.setItem(key,mark); }catch(e){} });
+  d.addEventListener('click',function(e){ if(e.target===d) later(); });   /* 바깥 누르면 닫기 */
+  setTimeout(function(){ d.showModal(); },350);
+})();
+</script>
+{% endif %}
+
 </div>
 {# ---------- 폰 화면: 아래 탭 ---------- #}
 {% set more_on = nav in ('autofill','settings','banner','backup') %}
