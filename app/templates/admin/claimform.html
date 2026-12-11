@@ -1,0 +1,108 @@
+{% extends "base_a.html" %}
+{% block title %}청구서 만들기{% endblock %}
+{% block body %}
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px">
+  <a href="/admin/claims" class="cfm-back">← 청구 관리</a>
+  <h1>청구서 만들기</h1>
+  <p class="muted" style="margin:0;font-size:15px">인적사항을 붙여 넣으면 이름과 주민번호가 자동으로 들어가요. 만든 청구서는 내 메일로 오고, 앱에는 저장되지 않아요.</p>
+</div></div>
+
+{% if sent %}<p class="cfm-msg ok" role="status">{{ sent }} 청구서를 메일로 보냈어요 ✓</p>{% endif %}
+{% if err %}<p class="cfm-msg err" role="alert">{{ {"name": "이름을 넣어 주세요.", "rrn": "주민등록번호 13자리를 확인해 주세요.", "ins": "청구할 보험사를 하나 이상 골라 주세요.", "pdf": "청구서를 만들지 못했어요. 입력한 내용을 확인해 주세요.", "mail": "메일을 보내지 못했어요. 설정의 Gmail을 확인해 주세요."}.get(err, "보내지 못했어요.") }}</p>{% endif %}
+
+<form method="post" action="/admin/claimform" class="cfm" id="cfm" autocomplete="off">
+  <section class="cfm-sec">
+    <h2><span class="n">1</span>누구의 청구서인가요</h2>
+    <label class="cfm-l" for="paste">인적사항 붙여넣기</label>
+    <textarea id="paste" rows="5" placeholder="이름 : 홍길동&#10;주민등록번호 : 900101-1234567&#10;핸드폰 : 01012345678&#10;주소 : …  직업 : …" spellcheck="false"></textarea>
+    <div class="cfm-got" id="got" aria-live="polite" hidden></div>
+    <div class="cfm-row">
+      <label class="cfm-l">이름<input name="name" id="f-name" maxlength="20" required></label>
+      <label class="cfm-l">주민등록번호<input name="rrn" id="f-rrn" inputmode="numeric" maxlength="14" placeholder="000000-0000000"></label>
+    </div>
+    <label class="cfm-l"><span>등록된 고객이면 고르기 <small>고르면 저장된 주민번호·계좌·번호를 써요</small></span>
+      <select name="cid" id="f-cid"><option value="">고르지 않음</option>{% for c in custs %}<option value="{{ c.id }}" data-name="{{ c.name }}">{{ c.name }} · {{ (c.birth or '')[:4] }}.{{ (c.birth or '')[4:6] }}.{{ (c.birth or '')[6:8] }}</option>{% endfor %}</select></label>
+  </section>
+
+  <section class="cfm-sec">
+    <h2><span class="n">2</span>연락처 · 계좌</h2>
+    <fieldset class="cfm-ph"><legend>청구서 전화번호 칸</legend>
+      <label><input type="radio" name="phone_mode" value="mine" checked><span>내 번호 <b>{{ advisor.phone }}</b></span></label>
+      <label><input type="radio" name="phone_mode" value="cust"><span>고객 번호</span></label>
+    </fieldset>
+    <label class="cfm-l" id="ph-wrap" hidden>고객 휴대폰<input name="phone" id="f-phone" inputmode="tel" placeholder="010-0000-0000"></label>
+    <div class="cfm-row">
+      <label class="cfm-l"><span>은행 <small>선택</small></span><input name="bank" placeholder="예) 국민"></label>
+      <label class="cfm-l"><span>계좌번호 <small>선택</small></span><input name="account" inputmode="numeric" placeholder="비우면 칸을 비워 둬요"></label>
+    </div>
+  </section>
+
+  <section class="cfm-sec">
+    <h2><span class="n">3</span>청구할 보험사 <small id="ins-n">0곳</small></h2>
+    <input type="search" id="ins-q" class="cfm-q" placeholder="보험사 찾기 (예: 현대)" aria-label="보험사 찾기">
+    <div class="cfm-ins">{% for n in all_ins %}<label><input type="checkbox" name="ins" value="{{ n }}"><span>{{ n }}</span></label>{% endfor %}</div>
+  </section>
+
+  <section class="cfm-sec sg-box" data-sign aria-labelledby="sg-t">
+    <h2 id="sg-t"><span class="n">4</span>서명 <span class="tag">선택</span></h2>
+    <p class="muted cfm-note">고객이 옆에 있으면 여기에 손가락으로 서명받아요. 비워 두면 서명란이 빈칸으로 나와요.</p>
+    <div class="sg-pad"><canvas aria-label="손가락으로 서명하는 곳"></canvas><span class="sg-ph" aria-hidden="true">여기에 서명</span><span class="sg-line" aria-hidden="true"></span></div>
+    <div class="sg-ft"><span class="sg-ok">서명했어요 ✓</span><button type="button" class="sg-clear">다시 쓰기</button></div>
+    <input type="hidden" name="sign">
+  </section>
+
+  <label class="cfm-l"><span>메일에 남길 메모 <small>선택</small></span><textarea name="memo" rows="2" placeholder="예) 12/3 정형외과 통원, 영수증은 카톡으로 받음"></textarea></label>
+  <p class="cfm-msg err" id="cfm-err" role="alert" hidden></p>
+  <button class="abtn cfm-go" type="submit" id="cfm-go">청구서 만들어 내 메일로 받기</button>
+  <p class="muted cfm-note" style="text-align:center">사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비워 둬요. 직업은 넣지 않아요.</p>
+</form>
+<script src="/static/sign.js?v={{ v }}" defer></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i);}, paste=$('paste'), got=$('got');
+  var KEYS=[[/^(이름|성명|성함)$/,'name'],[/^(주민(등록)?번호|주민)$/,'rrn'],[/^(핸드폰|휴대폰|휴대전화|전화(번호)?|연락처|폰)$/,'phone']];
+  function parse(t){
+    var r={};
+    t.split(/\n|\r/).forEach(function(line){
+      var m=line.match(/^\s*([가-힣 ]{1,10})\s*[:：]\s*(.+?)\s*$/); if(!m)return;
+      var k=m[1].replace(/\s/g,''); KEYS.forEach(function(x){ if(!r[x[1]]&&x[0].test(k)) r[x[1]]=m[2]; });
+    });
+    var rr=t.match(/(\d{6})\s*-?\s*([1-8]\d{6})/); if(rr) r.rrn=rr[1]+'-'+rr[2];
+    else if(r.rrn){ var d=r.rrn.replace(/\D/g,''); r.rrn=d.length===13?d.slice(0,6)+'-'+d.slice(6):''; }
+    if(!r.phone){ var p=t.match(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/); if(p) r.phone=p[0]; }
+    if(r.phone){ var q=r.phone.replace(/\D/g,''); r.phone=q.length>=10?q.slice(0,3)+'-'+q.slice(3,q.length-4)+'-'+q.slice(-4):''; }
+    if(r.name) r.name=r.name.replace(/[^가-힣a-zA-Z ]/g,'').trim().slice(0,20);
+    if(!r.name){ var first=(t.trim().split(/\n/)[0]||'').trim(); if(/^[가-힣]{2,5}$/.test(first)) r.name=first; }
+    return r;
+  }
+  function fill(){
+    var r=parse(paste.value), out=[];
+    if(r.name){ $('f-name').value=r.name; out.push('<span class="y">이름 '+r.name+'</span>'); }
+    if(r.rrn){ $('f-rrn').value=r.rrn; out.push('<span class="y">주민번호 '+r.rrn.slice(0,8)+'******</span>'); }
+    if(r.phone){ $('f-phone').value=r.phone; out.push('<span class="y">휴대폰 '+r.phone+'</span>'); }
+    if(paste.value.trim() && !r.rrn) out.push('<span class="n">주민번호를 못 찾았어요</span>');
+    if(/직업|주소|통신사|운전|키|몸무게/.test(paste.value)) out.push('<span class="i">주소·직업 등은 넣지 않아요</span>');
+    got.innerHTML=out.join(''); got.hidden=!out.length;
+  }
+  paste.addEventListener('input',fill);
+  $('f-rrn').addEventListener('input',function(){var d=this.value.replace(/\D/g,'').slice(0,13);this.value=d.length>6?d.slice(0,6)+'-'+d.slice(6):d;});
+  $('f-cid').addEventListener('change',function(){var o=this.selectedOptions[0];
+    if(this.value){ if(!$('f-name').value) $('f-name').value=o.dataset.name; $('f-rrn').placeholder='비우면 저장된 번호를 써요'; }
+    else $('f-rrn').placeholder='000000-0000000';});
+  document.querySelectorAll('input[name=phone_mode]').forEach(function(x){x.addEventListener('change',function(){$('ph-wrap').hidden=this.value!=='cust';});});
+  var n=$('ins-n'), boxes=document.querySelectorAll('.cfm-ins input');
+  function cnt(){var k=[].filter.call(boxes,function(b){return b.checked;}).length; n.textContent=k+'곳';}
+  boxes.forEach(function(b){b.addEventListener('change',cnt);});
+  $('ins-q').addEventListener('input',function(){var q=this.value.trim();
+    document.querySelectorAll('.cfm-ins label').forEach(function(l){l.hidden=q&&l.textContent.indexOf(q)<0&&!l.querySelector('input').checked;});});
+  $('cfm').addEventListener('submit',function(e){
+    var er=null;
+    if(!$('f-name').value.trim()) er='이름을 넣어 주세요.';
+    else if(!$('f-cid').value && $('f-rrn').value.replace(/\D/g,'').length!==13) er='주민등록번호 13자리를 확인해 주세요.';
+    else if(![].some.call(boxes,function(b){return b.checked;})) er='청구할 보험사를 하나 이상 골라 주세요.';
+    var m=$('cfm-err'); m.hidden=!er; m.textContent=er||''; if(er){e.preventDefault();m.scrollIntoView({block:'center',behavior:'smooth'});return;}
+    var b=$('cfm-go'); b.disabled=true; b.textContent='만드는 중…';
+  });
+})();
+</script>
+{% endblock %}

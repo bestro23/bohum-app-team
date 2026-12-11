@@ -1,7 +1,7 @@
 {% extends "base_a.html" %}
 {% block title %}청구 관리{% endblock %}
 {% block body %}
-<div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>청구 관리</h1><p class="muted" style="margin:0;font-size:15px">고객이 앱으로 보낸 청구예요. 상태를 바꾸면 고객 앱 "내 청구 내역"에 바로 보여요. 서류 사진은 저장되지 않아요.</p></div></div>
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px"><h1>청구 관리</h1><p class="muted" style="margin:0;font-size:15px">고객이 앱으로 보낸 청구예요. 상태를 바꾸면 고객 앱 "내 청구 내역"에 바로 보여요. 서류 사진은 저장되지 않아요.</p></div><a class="abtn" href="/admin/claimform">청구서 직접 만들기</a></div>
 <nav class="ftabs" aria-label="상태 거르기">
   <a href="/admin/claims" class="{{ 'on' if not st }}">전체</a>
   {% for s in statuses %}<a href="/admin/claims?st={{ s|urlencode }}" class="{{ 'on' if st==s }}">{{ s }}</a>{% endfor %}

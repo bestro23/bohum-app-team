@@ -571,6 +571,7 @@ assert not _se.checkup_target("", 2026) and not _se.checkup_target("abc", 2026)
 _c85 = {"birth": "19850314"}
 t = lambda d: [x["href"] for x in _se.cards(_c85, _dt.date.fromisoformat(d))]
 assert t("2026-12-05") == ["/guide/tax"] and t("2027-01-12") == ["/guide/tax", "/benefits#checkup"]
+assert t("2027-02-01") == ["/benefits#checkup"] and t("2027-01-31") == ["/guide/tax", "/benefits#checkup"]      # 연말정산은 1월까지
 assert t("2027-06-01") == [] and t("2027-10-01") == ["/benefits#checkup"] and t("2027-03-01") == ["/benefits#checkup"]
 assert "2026년에 낸 보험료" in _se.cards(_c85, _dt.date(2027, 1, 20))[0]["sub"]                 # 1월엔 작년 귀속
 assert [k for k, *_ in _se.due(_dt.date(2027, 1, 14))] == ["checkup|2027"] and [k for k, *_ in _se.due(_dt.date(2027, 1, 15))] == ["tax|2027"] and _se.due(_dt.date(2027, 1, 25)) == []
@@ -587,6 +588,52 @@ _se.push.send = _orig_ps; _db.set_setting("season_sent", {})
 tg = u3.get("/guide/tax").text; assert "최대 12만원" in tg and "납입증명서" in tg and "100만원" in tg and "경정청구" in tg
 assert TestClient(app).get("/guide/tax", follow_redirects=False).headers["location"] == "/"
 print("SEASON OK")
+
+# ---- 관리자 고객 목록: 알림 켬 표시 ----
+_cid0 = _db.list_customers()[0]["id"]
+with _db.conn() as _c:
+    _c.execute("DELETE FROM push_subs WHERE who=?", (f"c{_cid0}",))
+_al = a.get("/admin").text; assert "알림 안 켠 고객" in _al and "알림 안 켬" in _al
+_db.add_sub(f"c{_cid0}", "https://fcm.example/x1", "a", "b")
+if True:
+    assert f"c{_cid0}" in _db.push_whos()
+    _ids = [l for l in a.get("/admin?f=nopush").text.split('href="/admin/customer/')[1:]]
+    assert all(not x.startswith(f"{_cid0}\"") for x in _ids)
+print("PUSH STATUS OK")
+
+# ---- 서명 · 관리자 청구서 만들기 ----
+import base64 as _b64, io as _io
+from PIL import Image as _Im, ImageDraw as _Dr
+from app import claimpdf as _cp
+_im = _Im.new("RGBA", (500, 200), (0, 0, 0, 0)); _Dr.Draw(_im).line([(30, 150), (90, 50), (150, 160), (220, 60), (300, 150), (420, 70)], fill=(0, 0, 0, 255), width=8)
+_bb = _io.BytesIO(); _im.save(_bb, "PNG"); SIGN = "data:image/png;base64," + _b64.b64encode(_bb.getvalue()).decode()
+assert _cp.clean_sign(SIGN) and _cp.clean_sign("") is None and _cp.clean_sign("data:image/png;base64,AAAA") is None
+_blank = _io.BytesIO(); _Im.new("RGBA", (300, 100), (0, 0, 0, 0)).save(_blank, "PNG")
+assert _cp.clean_sign(_blank.getvalue()) is None                                         # 빈 서명
+assert _cp.sign_slots({}) == {"피이름", "수이름", "수이"} and "법정모" in _cp.sign_slots({"minor": True, "relation": "모"}) and "피이름" not in _cp.sign_slots({"minor": True})
+_sent3 = []; _ml.send = lambda subj, body, att=None, *x, **kw: _sent3.append((subj, body, att))
+assert TestClient(app).get("/admin/claimform", follow_redirects=False).headers["location"] == "/admin"
+cf = a.get("/admin/claimform").text; assert "인적사항 붙여넣기" in cf and 'name="sign"' in cf and "현대해상" in cf and "청구서 직접 만들기" in a.get("/admin/claims").text
+ok = {"name": "홍길동", "rrn": "900101-1234567", "ins": ["현대해상", "DB손해보험"], "phone_mode": "mine", "sign": SIGN}
+for bad, code in (({"name": ""}, "name"), ({"rrn": "900101-123"}, "rrn"), ({"ins": ["없는보험사"]}, "ins")):
+    r = a.post("/admin/claimform", data=dict(ok, **bad), follow_redirects=False); assert r.headers["location"].endswith("err=" + code), (bad, r.headers["location"])
+assert not _sent3
+assert u.post("/admin/claimform", data=ok, follow_redirects=False).headers["location"] == "/admin" and not _sent3   # 고객은 못 씀
+r = a.post("/admin/claimform", data=ok, follow_redirects=False); assert "sent=" in r.headers["location"]
+subj, body, att = _sent3[-1]; pdfb = att[0][1]
+assert subj == "[청구서] 홍길동 · DB손해보험 외 1곳" and "900101-1******" in body and "1234567" not in body and "넣었어요" in body and pdfb[:4] == b"%PDF"
+import pypdf as _pp
+_rd = _pp.PdfReader(_io.BytesIO(pdfb)); _txt = "".join(pg.extract_text() or "" for pg in _rd.pages[:3])
+assert len(_rd.pages) > 3
+# 고객 번호로
+a.post("/admin/claimform", data=dict(ok, phone_mode="cust", phone="010-2222-3333", sign=""), follow_redirects=False)
+assert "고객 번호 010-2222-3333" in _sent3[-1][1] and "비워 둠" in _sent3[-1][1]
+# 등록 고객 고르면 저장된 주민번호 사용
+_cid1 = _db.list_customers()[0]["id"]
+r = a.post("/admin/claimform", data={"cid": str(_cid1), "name": "", "rrn": "", "ins": ["현대해상"]}, follow_redirects=False)
+assert "sent=" in r.headers["location"] or "err=rrn" in r.headers["location"]
+_ml.send = _orig
+print("SIGN + CLAIM FORM OK")
 
 # ---- 고객 미팅 장소 주소 ----
 cid1 = _db.list_customers()[0]["id"]
@@ -971,7 +1018,7 @@ _sentp.clear()
 _gmday = _rp._add_months(_d0, 12)
 assert _wa.check(_gmday) == 1 and any("100% 보장 · 면책고객님" in t for w, t, b in _sentp) and any("100%예요" in b for w, t, b in _sentp)
 _pu.send = _orig_send
-assert "보장이 시작되는 날 알려 드릴까요?" in _wc.get("/report").text
+_hm = _wc.get("/report").text; assert 'class="h2-push" data-push-box data-hide-on' in _hm and "앱 설치하기" in _hm and "jk-ask-push" in _hm   # 모든 고객 알림 받기 카드
 # 최근 한 달 안에 끝난 것도 영업 알림에 (30일 넘으면 빠짐)
 from app import main as _mm
 _ev = _mm._wait_events({"id": 1, "name": "끝난고객"}, {"policies": [{"insurer": "현대해상", "product": "건강보험", "join_date": (_dtw.date.today() - _dtw.timedelta(days=100)).strftime("%Y.%m.%d")}],

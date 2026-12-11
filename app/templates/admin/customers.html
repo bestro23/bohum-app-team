@@ -7,8 +7,9 @@
 </div>
 <div class="stats">
   <div><span class="muted" style="font-size:14px">전체 고객</span><b>{{ stats.all }}명</b></div>
-  <a class="st-link" href="/admin?f=never"><span class="muted" style="font-size:14px">한 번도 안 들어온 고객</span><b style="color:#B4500F">{{ stats.never }}명</b></a>
+  <a class="st-link" href="/admin?f=never"><span class="muted" style="font-size:14px">한 번도 안 들어온 고객</span><b style="color:#8E2F3A">{{ stats.never }}명</b></a>
   <div><span class="muted" style="font-size:14px">계좌 미등록</span><b>{{ stats.noacc }}명</b></div>
+  <a class="st-link" href="/admin?f=nopush"><span class="muted" style="font-size:14px">알림 안 켠 고객</span><b>{{ stats.nopush }}명</b></a>
 </div>
 <section class="panel">
   <form method="get" action="/admin" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px">
@@ -16,10 +17,11 @@
     <input id="q" name="q" value="{{ q }}" placeholder="이름이나 생년월일로 찾기" class="ain" style="flex:1 1 280px;max-width:420px;height:44px">
     <input type="hidden" name="f" value="{{ f }}">
     <button class="abtn ghost" type="submit">검색</button>
-    <div style="display:flex;gap:6px">
+    <div class="cf-pills" style="display:flex;gap:6px">
       <a class="pill {{ '충분' if f=='' }}" href="/admin?q={{ q }}" style="text-decoration:none;padding:8px 14px">전체</a>
       <a class="pill {{ '충분' if f=='never' }}" href="/admin?f=never&q={{ q }}" style="text-decoration:none;padding:8px 14px">안 들어온 고객</a>
       <a class="pill {{ '충분' if f=='noacc' }}" href="/admin?f=noacc&q={{ q }}" style="text-decoration:none;padding:8px 14px">계좌 미등록</a>
+      <a class="pill {{ '충분' if f=='nopush' }}" href="/admin?f=nopush&q={{ q }}" style="text-decoration:none;padding:8px 14px">알림 안 켬</a>
     </div>
   </form>
   <div class="scroll">
@@ -29,11 +31,11 @@
     {% for r in rows %}
       {% set t = r.counts['충분'] + r.counts['부족'] + r.counts['없음'] %}
       <tr>
-        <td><a href="/admin/customer/{{ r.id }}" style="font-weight:600;text-decoration:none">{{ r.name }}</a>{% if r.memo %}<div class="muted" style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:400" title="{{ r.memo.text }}">{{ r.memo.at[5:10]|replace('-','.') }} {{ r.memo.text }}</div>{% endif %}{% if r.dup %} <span title="이름·생년월일이 같은 고객이 있어요" style="font-size:11px;font-weight:700;color:#fff;background:#B4500F;border-radius:5px;padding:2px 6px;vertical-align:2px">동명이인</span>{% endif %}</td>
+        <td><a href="/admin/customer/{{ r.id }}" style="font-weight:600;text-decoration:none">{{ r.name }}</a>{% if r.memo %}<div class="muted" style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:400" title="{{ r.memo.text }}">{{ r.memo.at[5:10]|replace('-','.') }} {{ r.memo.text }}</div>{% endif %}{% if r.dup %} <span title="이름·생년월일이 같은 고객이 있어요" style="font-size:11px;font-weight:700;color:#fff;background:#8E2F3A;border-radius:5px;padding:2px 6px;vertical-align:2px">동명이인</span>{% endif %}</td>
         <td class="muted">{{ r.birth[:4] }}.{{ r.birth[4:6] }}.{{ r.birth[6:] }}<div style="font-size:12px;color:var(--ink)">실손 {{ r.gen }}{% if r.gen_auto and r.silson_date %}<span class="muted"> (가입일)</span>{% endif %}</div></td>
         <td><div style="display:flex;align-items:center;gap:12px"><div class="mini" role="img" aria-label="충분 {{ r.counts['충분'] }}, 부족 {{ r.counts['부족'] }}, 없음 {{ r.counts['없음'] }}">{% if t %}<i style="flex:{{ r.counts['충분'] }};background:#2B2418"></i><i style="flex:{{ r.counts['부족'] }};background:#C9A15A"></i><i style="flex:{{ r.counts['없음'] }};background:#D6C7AA"></i>{% endif %}</div><span class="muted" style="font-size:13px;white-space:nowrap">{{ r.counts['충분'] }} · {{ r.counts['부족'] }} · {{ r.counts['없음'] }}</span></div></td>
-        <td style="font-size:13px">{% if r.has_rrn %}주민{% else %}<span style="color:#B4500F">주민 없음</span>{% endif %} · {% if r.has_account %}계좌{% else %}<span style="color:#B4500F">계좌 없음</span>{% endif %}</td>
-        <td style="font-size:14px">{% if r.last_seen %}{{ r.last_seen[5:16] }}{% else %}<span class="muted">-</span>{% endif %}<div class="muted" style="font-size:12px">수정 {{ (r.updated_at or '')[5:16] }}</div></td>
+        <td style="font-size:13px">{% if r.has_rrn %}주민{% else %}<span style="color:#8E2F3A">주민 없음</span>{% endif %} · {% if r.has_account %}계좌{% else %}<span style="color:#8E2F3A">계좌 없음</span>{% endif %}</td>
+        <td style="font-size:14px">{% if r.last_seen %}{{ r.last_seen[5:16] }}{% else %}<span class="muted">-</span>{% endif %}{% if r.push %}<span class="pushtag on" title="폰 알림을 켠 고객">알림 켬</span>{% else %}<span class="pushtag" title="고객 앱 첫 화면 '알림 받기'를 누르면 켜져요">알림 안 켬</span>{% endif %}<div class="muted" style="font-size:12px">수정 {{ (r.updated_at or '')[5:16] }}</div></td>
         <td class="mt" data-id="{{ r.id }}" data-addr="{{ r.meet_addr or '' }}">
           <div class="mt-v"{% if not r.meet_addr %} hidden{% endif %}><button type="button" class="mt-t" title="{{ r.meet_addr or '' }} (눌러서 수정)" aria-label="{{ r.name }} 미팅 장소 수정">{{ r.meet_addr or '' }}</button><button type="button" class="abtn sm mt-cp">복사</button></div>
           <button type="button" class="mt-add"{% if r.meet_addr %} hidden{% endif %}>+ 주소</button>
@@ -63,6 +65,7 @@
       </div>
       <div class="mc-meta">
         <span>{% if r.last_seen %}접속 {{ r.last_seen[5:10]|replace('-','.') }} {{ r.last_seen[11:16] }}{% else %}<em class="warn">아직 안 들어옴</em>{% endif %}</span>
+        {% if r.push %}<span class="pushtag on">알림 켬</span>{% else %}<span class="pushtag">알림 안 켬</span>{% endif %}
         {% if not r.has_rrn %}<em class="warn">주민 없음</em>{% endif %}{% if not r.has_account %}<em class="warn">계좌 없음</em>{% endif %}
       </div>
       {% if r.memo %}<p class="mc-memo">{{ r.memo.at[5:10]|replace('-','.') }} {{ r.memo.text }}</p>{% endif %}

@@ -45,7 +45,7 @@ T = Jinja2Templates(directory=os.path.join(BASE, "templates"))
 import hashlib as _hl
 def _asset_v():
     h = _hl.md5()
-    for f in ("app.css", "lux-auto.css", "lux.css", "fonts/fonts.css", "send.js", "push.js"):
+    for f in ("app.css", "lux-auto.css", "lux.css", "fonts/fonts.css", "send.js", "push.js", "sign.js"):
         try:
             h.update(open(os.path.join(BASE, "static", f), "rb").read())
         except OSError:
@@ -429,7 +429,7 @@ async def submit_claim(req: Request, visit: str = Form("통원"), memo: str = Fo
                        receipt: list[UploadFile] = File(default=[]), detail: list[UploadFile] = File(default=[]),
                        pharm: list[UploadFile] = File(default=[]), etc: list[UploadFile] = File(default=[]),
                        photos: list[UploadFile] = File(default=[]), illness: str = Form(""),
-                       ct_name: str = Form(""), ct_rrn: str = Form(""), ct_rel: str = Form("")):
+                       ct_name: str = Form(""), ct_rrn: str = Form(""), ct_rel: str = Form(""), sign: str = Form("")):
     c = _need_customer(req)
     if not c:
         return RedirectResponse("/", 303)
@@ -463,7 +463,7 @@ async def submit_claim(req: Request, visit: str = Form("통원"), memo: str = Fo
             return RedirectResponse("/claim?err=계약자+이름과+주민등록번호+13자리를+확인해+주세요", 303)
         ct = {"name": ct_name, "rrn": ct_d, "rel": ct_rel if ct_rel in ("배우자", "부모", "자녀", "형제자매", "기타") else ""}
     visit = visit if visit in ("통원", "입원", "수술") else "통원"
-    tok = temp_put({"cid": c["id"], "visit": visit, "illness": " ".join(illness.split())[:200], "memo": memo.strip()[:500], "ct": ct,
+    tok = temp_put({"cid": c["id"], "sign": claimpdf.clean_sign(sign), "visit": visit, "illness": " ".join(illness.split())[:200], "memo": memo.strip()[:500], "ct": ct,
                     "docs": docs, "read": read, "sub": sub_id})
     if action == "send":  # 예상 금액 확인 없이 바로 청구
         return _do_send(req, c, tok)
@@ -585,6 +585,7 @@ def _do_send(req, c, tok):
     r = t["read"]
     insurers = _claim_insurers(c, t["visit"])
     cust = _claim_cust(full)
+    cust["sign"] = t.get("sign")      # 고객이 청구 화면에서 한 서명 (저장 안 함)
 
     ct = t.get("ct")
     if ct:   # 이번 청구만 계약자가 다름 → 청구서 계약자 칸
@@ -632,8 +633,9 @@ def _do_send(req, c, tok):
         f"고객 메모: {t['memo'] or '-'}",
         "", *(["확인 필요: " + w for w in warn]),
         "", "[보험사 접수]", *_contact_lines(insurers),
-        "", "첨부 PDF: 요약 + 보험사별 청구서·동의서 + 고객이 올린 서류",
-        "서명란과 사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비워 두었습니다.",
+        "", "첨부 PDF: 보험사별 청구서·동의서 + 고객이 올린 서류",
+        ("서명란에는 고객이 앱에서 한 서명을 넣었고, " if cust.get("sign") else "서명란과 ") + "사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비워 두었습니다.",
+        "예상 금액은 영수증 금액과 실손 세대로 계산한 값으로, 실제 지급액과 다를 수 있습니다.",
     ])
     if pdf:
         atts = [(f"{full['name']}_청구서류.pdf", pdf, "application/pdf")]
@@ -792,16 +794,21 @@ def admin_home(req: Request, q: str = "", f: str = ""):
     rows = []
     dups = db.dup_groups()
     memos = db.last_memos()
+    pushed = db.push_whos()
     for cu in db.list_customers(q):
         full = db.get_customer(cu["id"])
         g, counts, _ = report.build_report(full["coverages"])
         rows.append(dict(cu, counts=counts, has_account=full["has_account"], has_rrn=full["has_rrn"],
-                         need=counts["부족"] + counts["없음"] > 0, dup=dups.get(cu["id"], 0), memo=memos.get(cu["id"])))
-    stats = {"all": len(rows), "never": sum(not r.get("last_seen") for r in rows), "noacc": sum(not r["has_account"] for r in rows)}
+                         need=counts["부족"] + counts["없음"] > 0, dup=dups.get(cu["id"], 0), memo=memos.get(cu["id"]),
+                         push=f"c{cu['id']}" in pushed))
+    stats = {"all": len(rows), "never": sum(not r.get("last_seen") for r in rows), "noacc": sum(not r["has_account"] for r in rows),
+             "nopush": sum(not r["push"] for r in rows)}
     if f == "never":
         rows = [r for r in rows if not r.get("last_seen")]
     elif f == "noacc":
         rows = [r for r in rows if not r["has_account"]]
+    elif f == "nopush":
+        rows = [r for r in rows if not r["push"]]
     return T.TemplateResponse(req, "admin/customers.html", {"rows": rows, "q": q, "f": f, "stats": stats, "nav": "customers"})
 
 
@@ -1117,6 +1124,71 @@ async def admin_claim_update(req: Request, kid: int):
                "접수": "청구서류를 확인하고 있어요."}.get(st, "")
         push.send(f"c{before['customer_id']}", f"청구 진행 상황 · {st}", msg, "/claims", tag=f"claim{kid}")
     return {"ok": True, "new": db.count_claims_new()}
+
+
+@app.get("/admin/claimform", response_class=HTMLResponse)
+def admin_claimform(req: Request):
+    """청구서 직접 만들기: 인적사항 붙여넣기 → 보험사 고르기 → 서명(선택) → 내 메일로 (아무것도 저장 안 함)"""
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    custs = [{"id": c["id"], "name": c["name"], "birth": c["birth"]} for c in db.list_customers()]
+    return T.TemplateResponse(req, "admin/claimform.html", {"nav": "claims", "all_ins": claimpdf.INSURER_NAMES, "custs": custs,
+                                                            "sent": req.query_params.get("sent", ""), "err": req.query_params.get("err", "")})
+
+
+@app.post("/admin/claimform")
+async def admin_claimform_send(req: Request):
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    name = " ".join((f.get("name") or "").split())[:20]
+    rrn = _digits(f.get("rrn") or "")
+    insurers = [n for n in claimpdf.INSURER_NAMES if n in f.getlist("ins")]
+    full = db.get_customer(int(f.get("cid")), secrets=True) if (f.get("cid") or "").isdigit() else None
+    if full and not rrn:
+        rrn = _digits(full["rrn"] or "")
+    if full and not name:
+        name = full["name"]
+
+    def bad(code):
+        return RedirectResponse(f"/admin/claimform?err={code}", 303)
+    if not name:
+        return bad("name")
+    if len(rrn) != 13 or rrn[6] not in "12345678":
+        return bad("rrn")
+    if not insurers:
+        return bad("ins")
+    phone = _digits(f.get("phone") or "") or (_digits(full["phone"] or "") if full else "")
+    mine = (f.get("phone_mode") or "mine") != "cust" or len(phone) < 10
+    bank = " ".join((f.get("bank") or "").split())[:20] or (full["bank"] if full else "")
+    account = re.sub(r"[^0-9-]", "", f.get("account") or "")[:30] or (full["account"] if full else "")
+    sign = claimpdf.clean_sign(f.get("sign") or "")
+    cust = dict(name=name, rrn=rrn, phone=phone, address="", bank=bank, account=account, minor=False, c_name="", c_rrn="",
+                c_phone="", c_address="", relation="", advisor_phone=_digits(ADVISOR.get("phone", "")) if mine else "", sign=sign)
+    rrn_mask = f"{rrn[:6]}-{rrn[6]}******"
+    acc_txt = f"{bank} {account} (예금주 {name})" if account else "비워 둠"
+    phone_txt = "내 번호 " + ADVISOR.get("phone", "") if mine else f"고객 번호 {phone[:3]}-{phone[3:7]}-{phone[7:]}"
+    summary = {"name": name, "received": datetime.datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Seoul")).strftime("%Y.%m.%d %H:%M"), "rows": [
+        ("고객", f"{name} ({rrn_mask})"), ("전화번호 칸", phone_txt), ("입금 계좌", acc_txt), ("청구 보험사", ", ".join(insurers)),
+        ("서명", "받은 서명을 넣었어요" if sign else "비워 둠 (직접 서명)"), ("만든 곳", "관리자 화면에서 직접 만든 청구서")]}
+    try:
+        pdf = claimpdf.build_claim_pdf(summary, cust, insurers, [])
+    except Exception as e:
+        print("청구서 만들기 실패:", type(e).__name__)
+        return bad("pdf")
+    memo = (f.get("memo") or "").strip()[:500]
+    body = "\n".join([f"고객: {name} ({rrn_mask})", f"전화번호 칸: {phone_txt}", f"입금 계좌: {acc_txt}",
+                      f"청구 보험사: {', '.join(insurers)}", f"서명: {'넣었어요' if sign else '비워 둠'}", "",
+                      "[보험사 접수]", *_contact_lines(insurers)] + (["", "[메모]", memo] if memo else []) +
+                     ["", "사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비워 두었습니다.",
+                      "이 청구서는 앱에 저장되지 않아요."])
+    ins_txt = insurers[0] + (f" 외 {len(insurers) - 1}곳" if len(insurers) > 1 else "")
+    try:
+        mailer.send(f"[청구서] {name} · {ins_txt}", body, [(f"{name}_{ins_txt}_청구서.pdf", pdf, "application/pdf")])
+    except Exception as e:
+        print("청구서 메일 실패:", type(e).__name__)
+        return bad("mail")
+    return RedirectResponse(f"/admin/claimform?sent={urllib.parse.quote(name + ' · ' + ins_txt)}", 303)
 
 
 @app.post("/admin/claims/{kid}/extra")

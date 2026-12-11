@@ -1,7 +1,8 @@
 """보험금 청구서 자동 작성 + 청구 PDF 묶기.
 
 규칙 (2026-11 정리 문서 기준)
-- 서명란은 빈칸. 서명자 성명 칸에는 이름만 넣고 손글씨체 서명 칸(KCCAh 글꼴)은 비운다.
+- 서명: 고객(또는 관리자 화면)에서 받은 서명 그림이 있으면 손글씨체 서명 칸(KCCAh 글꼴)마다 그려 넣고, 없으면 비운다.
+  서명 그림은 청구서를 만드는 동안만 쓰고 저장하지 않는다. 서명자 성명 칸에는 이름만 넣는다.
 - 필수 동의는 동의함(원본에 대부분 체크돼 있음, '확인란'은 체크). 선택 동의는 모두 동의하지 않음.
 - 사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비운다.
 - 입력칸은 글자로 굳혀서 저장한다 (입력칸 자체는 지움).
@@ -50,7 +51,7 @@ MANUAL = {
          ("t", 0, "계좌", 408, 458.2, 150),
          ("v", 0, "always", 525.8, 327.1, 533.8, 335.1), ("v", 0, "always", 489.8, 620.2, 497.8, 628.2),
          ("t", 0, "년4", 301, 724.8, 30, "r"), ("t", 0, "월", 326, 724.8, 20, "r"), ("t", 0, "일", 351, 724.8, 20, "r"),
-         ("t", 0, "수이름", 445, 725.3, 75),
+         ("t", 0, "수이름", 445, 725.3, 75), ("s", 0, 498, 711, 566, 739),
          ("w", 3, 100.5, 666.5, 126, 676.5), ("t", 3, "피이름", 102, 671.3, 110),
          ("w", 3, 100.5, 695, 126, 705), ("t", 3, "수이름", 102, 699.7, 110),
          ("t", 3, "친권자부", 315, 671.3, 100, "", (312.5, 666.5, 339, 676.5)),
@@ -125,13 +126,58 @@ def build_values(c, today=None):
     return v, checks
 
 
+def clean_sign(data):
+    """화면에서 받은 서명(data:image/png;base64,… 또는 바이트) → 여백 자른 PNG 바이트. 비었거나 이상하면 None"""
+    import base64
+    from PIL import Image
+    if not data:
+        return None
+    try:
+        if isinstance(data, str):
+            if not data.startswith("data:image/png;base64,") or len(data) > 600_000:
+                return None
+            data = base64.b64decode(data.split(",", 1)[1], validate=True)
+        im = Image.open(io.BytesIO(data))
+        if im.format != "PNG" or im.width * im.height > 3_000_000:
+            return None
+        im = im.convert("RGBA")
+        alpha = im.getchannel("A")
+        box = alpha.point(lambda a: 255 if a > 40 else 0).getbbox()
+        if not box or sum(1 for a in alpha.getdata() if a > 40) < 60:      # 점 몇 개는 서명이 아님
+            return None
+        pad = 6
+        box = (max(0, box[0] - pad), max(0, box[1] - pad), min(im.width, box[2] + pad), min(im.height, box[3] + pad))
+        im = im.crop(box)
+        ink = Image.new("RGBA", im.size, (20, 24, 60, 255)); ink.putalpha(im.getchannel("A"))   # 짙은 남색 펜
+        out = io.BytesIO(); ink.save(out, "PNG"); return out.getvalue()
+    except Exception:
+        return None
+
+
+def _draw_sign(cv, img, x0, y0, x1, y1):
+    """서명 그림을 칸 안에 비율 유지해서 가운데 그리기"""
+    iw, ih = img.getSize()
+    bw, bh = (x1 - x0) - 4, (y1 - y0) - 2
+    k = min(bw / iw, bh / ih)
+    w, h = iw * k, ih * k
+    cv.drawImage(img, x0 + (x1 - x0 - w) / 2, y0 + (y1 - y0 - h) / 2, w, h, mask="auto")
+
+
 def _fit(text, font, size, width):
     while size > 5.5 and pdfmetrics.stringWidth(text, font, size) > width:
         size -= 0.5
     return size
 
 
-def _overlay(page, pi, fmeta, insurer, values, checks):
+def sign_slots(c):
+    """서명 그림을 넣을 서명 칸 (칸 이름 기준)
+    성인: 피보험자·수익자 칸 / 미성년자: 서명하는 사람은 부모 → 법정대리인(부·모 중 해당)·수익자 칸, 피보험자(자녀) 칸은 비움"""
+    if c.get("minor"):
+        return {"법이름", "수이름", "수이", "법정부" if c.get("relation") == "부" else "법정모"}
+    return {"피이름", "수이름", "수이"}
+
+
+def _overlay(page, pi, fmeta, insurer, values, checks, sign=None, slots=()):
     w, h = float(page.mediabox.width), float(page.mediabox.height)
     buf = io.BytesIO()
     cv = canvas.Canvas(buf, pagesize=(w, h))
@@ -143,6 +189,8 @@ def _overlay(page, pi, fmeta, insurer, values, checks):
         name = _name(o)
         x0, y0, x1, y1 = [float(t) for t in o["/Rect"]]
         if _is_signature(o):
+            if sign is not None and name in slots:
+                _draw_sign(cv, sign, x0, y0, x1, y1)
             continue
         if str(o.get("/FT") or "") == "/Btn":
             if name in checks:
@@ -191,7 +239,11 @@ def _overlay(page, pi, fmeta, insurer, values, checks):
         if item[1] != pi:
             continue
         kind = item[0]
-        if kind == "w":
+        if kind == "s":     # 서명 자리 (입력칸 없는 양식)
+            if sign is not None:
+                _, _, a0, t0, a1, t1 = item
+                _draw_sign(cv, sign, a0, h - t1, a1, h - t0)
+        elif kind == "w":
             _, _, a0, t0, a1, t1 = item
             cv.setFillColorRGB(1, 1, 1); cv.rect(a0, h - t1, a1 - a0, t1 - t0, stroke=0, fill=1)
         elif kind == "v":
@@ -247,48 +299,19 @@ def claim_form_pages(insurer, customer, today=None):
     """해당 보험사 청구서+동의서를 채운 페이지 목록"""
     meta = next(i for i in INDEX if i["name"] == insurer)
     values, checks = build_values(customer, today)
+    sign = ImageReader(io.BytesIO(customer["sign"])) if customer.get("sign") else None
     reader = pypdf.PdfReader(os.path.join(FORMS, meta["file"]))
     fmeta = CELLS.get(meta["file"], {})
     pages = []
     for pi, page in enumerate(reader.pages):
-        ov = _overlay(page, pi, fmeta, insurer, values, checks)
+        ov = _overlay(page, pi, fmeta, insurer, values, checks, sign, sign_slots(customer))
         _strip_widgets(page)
         page.merge_page(ov)
         pages.append(page)
     return pages
 
 
-# ---------- 요약 1쪽, 고객 서류 쪽 ----------
-
-def _summary_page(s):
-    buf = io.BytesIO()
-    cv = canvas.Canvas(buf, pagesize=A4)
-    W, H = A4
-    cv.setFillColorRGB(0.078, 0.149, 0.294); cv.rect(0, H - 110, W, 110, stroke=0, fill=1)
-    cv.setFillColorRGB(1, 1, 1); cv.setFont("NGB", 22)
-    cv.drawString(48, H - 62, f"보험금 청구 접수: {s['name']}")
-    cv.setFont("NG", 11); cv.drawString(48, H - 86, f"접수 {s['received']}")
-    y = H - 150
-    for k, v in s["rows"]:
-        cv.setFont("NG", 10); cv.setFillColorRGB(0.35, 0.39, 0.47); cv.drawString(48, y, k)
-        cv.setFillColorRGB(0.1, 0.13, 0.2)
-        size = _fit(str(v), "NGB" if k == "예상 청구금액" else "NG", 12, W - 210)
-        cv.setFont("NGB" if k == "예상 청구금액" else "NG", size); cv.drawString(160, y, str(v))
-        cv.setStrokeColorRGB(0.9, 0.92, 0.95); cv.line(48, y - 10, W - 48, y - 10)
-        y -= 34
-    y -= 10
-    cv.setFont("NGB", 12); cv.setFillColorRGB(0.1, 0.13, 0.2); cv.drawString(48, y, "이 파일 구성"); y -= 22
-    cv.setFont("NG", 11)
-    for line in s["contents"]:
-        cv.drawString(60, y, "- " + line); y -= 18
-    y -= 14
-    cv.setFont("NG", 10); cv.setFillColorRGB(0.35, 0.39, 0.47)
-    for line in ["서명란과 사고 내용(질병/상해, 사고일시, 경위, 진단명, 병원명)은 비워두었습니다.",
-                 "예상 금액은 영수증 금액과 실손 세대로 계산한 값으로, 실제 지급액과 다를 수 있습니다."]:
-        cv.drawString(48, y, line); y -= 16
-    cv.showPage(); cv.save(); buf.seek(0)
-    return pypdf.PdfReader(buf).pages[0]
-
+# ---------- 고객 서류 쪽 ----------
 
 def _shrink(data, long_side=1800, quality=80):
     """서류 사진을 읽기 좋은 크기의 JPEG로 줄인다 (A4 한 장에 충분, 메일 용량 줄이기)"""
@@ -320,8 +343,8 @@ def _image_page(data, caption):
 
 
 def build_claim_pdf(summary, customer, insurers, docs, today=None):
-    """summary: name, received, rows[(라벨, 값)], contents(자동 생성)
-    docs: [(파일명, 바이트, 설명)] — 이미지 또는 PDF"""
+    """보험사별 청구서·동의서 + 고객 서류를 한 PDF로 (요약은 메일 본문에 쓰고 PDF에는 넣지 않음)
+    summary: 예전 호환용 (쓰지 않음). docs: [(파일명, 바이트, 설명)] — 이미지 또는 PDF. 쪽이 없으면 None"""
     writer = pypdf.PdfWriter()
     form_pages, doc_pages = [], []
     for ins in insurers:
@@ -332,17 +355,13 @@ def build_claim_pdf(summary, customer, insurers, docs, today=None):
                 doc_pages.append(p)
         else:
             doc_pages.append(_image_page(data, cap))
-    n, contents = 2, ["1쪽: 요약"]
-    for ins, pages in form_pages:
-        contents.append(f"{n}~{n + len(pages) - 1}쪽: {ins} 청구서와 동의서"); n += len(pages)
-    if doc_pages:
-        contents.append(f"{n}~{n + len(doc_pages) - 1}쪽: 고객이 올린 서류")
-    summary = dict(summary, contents=contents)
-    writer.add_page(_summary_page(summary))
+    # 맨 앞 요약 쪽은 넣지 않음 (요약은 메일 본문에) — 청구서·동의서 다음에 고객 서류
     for _, pages in form_pages:
         for p in pages:
             writer.add_page(p)
     for p in doc_pages:
         writer.add_page(p)
+    if not writer.pages:
+        return None
     out = io.BytesIO(); writer.write(out)
     return out.getvalue()

@@ -77,11 +77,18 @@
     <button class="btn ghost" type="submit" name="action" value="estimate" id="go">실손 청구금액 계산해보기</button>
     </div>
   </details>
+  <section class="card sec sg-box" data-sign aria-labelledby="sg-t">
+    <div class="sg-h"><b id="sg-t">서명</b><span class="tag">선택</span><small>여기 한 서명이 청구서 서명란에 들어가요. 안 하면 나중에 종이에 직접 서명하면 돼요.</small></div>
+    <div class="sg-pad"><canvas aria-label="손가락으로 서명하는 곳"></canvas><span class="sg-ph" aria-hidden="true">여기에 손가락으로 서명해 주세요</span><span class="sg-line" aria-hidden="true"></span></div>
+    <div class="sg-ft"><span class="sg-ok">서명했어요 ✓</span><button type="button" class="sg-clear">다시 쓰기</button></div>
+    <input type="hidden" name="sign">
+  </section>
   <div class="f"><label for="memo" style="font-size:15px;margin:0 4px">팀장에게 남길 말 (선택)</label><textarea id="memo" name="memo" rows="2" placeholder="예) 원본 서류는 다음에 만날 때 드릴게요" style="border:none;border-radius:16px"></textarea></div>
-  <p class="muted" style="margin:0 4px;font-size:13px;line-height:1.6">올린 사진은 앱에 저장되지 않아요. 청구하면 {{ advisor.name }} {{ advisor.title }}에게만 전달돼요.</p>
+  <p class="muted" style="margin:0 4px;font-size:13px;line-height:1.6">올린 사진과 서명은 앱에 저장되지 않아요. 청구하면 {{ advisor.name }} {{ advisor.title }}에게만 전달돼요.</p>
   <p class="err" id="ph-err" role="alert" hidden></p>
   <button class="btn" type="submit" name="action" value="send" id="send">{{ advisor.name }} {{ advisor.title }}에게 청구하기</button>
 </form>
+<script src="/static/sign.js?v={{ v }}" defer></script>
 <script>
 document.querySelectorAll('#hosp_total,#noncovered,#pharmacy').forEach(function(i){i.addEventListener('input',function(){var d=i.value.replace(/[^0-9]/g,'');i.value=d?Number(d).toLocaleString('ko-KR'):'';});});
 (function(){

@@ -10,7 +10,7 @@ import datetime
 from . import db, push
 
 CHECKUP_MONTHS = (1, 2, 3, 9, 10, 11, 12)   # 첫 화면 검진 카드: 연초 + 연말 전
-TAX_MONTHS = (12, 1, 2)                       # 첫 화면 연말정산 카드
+TAX_MONTHS = (12, 1)                          # 첫 화면 연말정산 카드 (12~1월)
 WINDOW = 5                                    # 서버가 쉬던 날이 있어도 며칠 안에는 보냄
 
 # (월, 일, 이름, 누구, 제목, 내용, 열 화면)

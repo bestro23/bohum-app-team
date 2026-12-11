@@ -673,6 +673,12 @@ def add_sub(who, endpoint, p256dh, auth):
         c.execute("INSERT OR REPLACE INTO push_subs(endpoint, who, p256dh, auth, at) VALUES(?,?,?,?,?)", (endpoint, who, p256dh, auth, now()))
 
 
+def push_whos():
+    """알림을 켠 사람 목록 ('admin', 'c12' …)"""
+    with conn() as c:
+        return {r[0] for r in c.execute("SELECT DISTINCT who FROM push_subs")}
+
+
 def list_subs(who):
     with conn() as c:
         return [dict(r) for r in c.execute("SELECT * FROM push_subs WHERE who=?", (who,))]
