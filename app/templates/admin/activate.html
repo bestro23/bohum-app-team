@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>{{ '설치 코드' if state == 'need' else '사용 중지된 앱' }}</title><link rel="stylesheet" href="/static/fonts/fonts.css?v={{ v }}">
+<link rel="stylesheet" href="/static/app.css?v={{ v }}"><link rel="stylesheet" href="/static/lux-auto.css?v={{ v }}"><link rel="stylesheet" href="/static/lux.css?v={{ v }}"></head>
+<body class="lux adm-lux act-page">
+{% if state == 'need' %}
+<form method="post" action="/admin/activate" class="act-card">
+  <img src="/static/jk-logo.svg" alt="JK 로고">
+  <h1>설치 코드를 넣어 주세요</h1>
+  <p>팀장님께 받은 코드를 넣으면 앱을 쓸 수 있어요. 코드는 한 사람만 한 번 쓸 수 있어요.</p>
+  {% if err %}<p class="err" role="alert">{{ {"form": "코드 모양이 맞지 않아요. JK-0000-0000 처럼 넣어 주세요.", "none": "없는 코드예요. 팀장님께 받은 코드를 다시 확인해 주세요.", "used": "이미 다른 곳에서 쓴 코드예요. 팀장님께 새 코드를 받아 주세요.", "off": "사용이 중지된 코드예요. 팀장님께 문의해 주세요.", "net": "확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.", "slow": "너무 여러 번 시도했어요. 한 시간 뒤 다시 해 주세요."}.get(err, "확인하지 못했어요.") }}</p>{% endif %}
+  <label for="code">설치 코드</label>
+  <input id="code" name="code" placeholder="JK-0000-0000" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" required autofocus>
+  <button class="abtn" type="submit">확인</button>
+</form>
+{% else %}
+<section class="act-card">
+  <img src="/static/jk-logo.svg" alt="JK 로고">
+  <h1>사용이 중지된 앱이에요</h1>
+  <p>팀장님이 이 앱의 관리자 화면 사용을 멈췄어요. 저장된 고객 정보는 지워지지 않았어요.</p>
+  <p class="muted">다시 쓰려면 팀장님께 문의해 주세요. 다시 허용되면 몇 분 안에 저절로 풀려요.</p>
+  <a class="abtn ghost" href="/admin/activate">다시 확인</a>
+</section>
+{% endif %}
+<script>(function(){var i=document.getElementById('code');if(!i)return;i.addEventListener('input',function(){var s=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(s.indexOf('JK')===0)s=s.slice(2);s=s.slice(0,8);i.value=s?('JK-'+s.slice(0,4)+(s.length>4?'-'+s.slice(4):'')):'';});})();</script>
+</body></html>

@@ -1,0 +1,47 @@
+{% extends "base_a.html" %}
+{% block title %}팀원 설치 코드{% endblock %}
+{% block body %}
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px">
+  <a href="/admin/settings" class="cfm-back">← 설정</a>
+  <h1>팀원 설치 코드</h1>
+  <p class="muted" style="margin:0;font-size:15px">팀원용 앱을 새로 설치할 때 넣는 코드예요. 코드 하나로 <b>한 사람만</b> 설치할 수 있어요. 코드를 받은 사람이 팀을 떠나면 '사용 중지'를 누르세요.</p>
+</div></div>
+
+{% if new %}
+<section class="tc-new" role="status">
+  <span>새 코드를 만들었어요. 받을 사람에게 보내 주세요.</span>
+  <b id="tc-code">{{ new }}</b>
+  <button type="button" class="abtn" id="tc-copy" data-msg="[내 보험 앱 설치 코드]&#10;{{ new }}&#10;&#10;앱을 설치하고 처음 열면 나오는 '설치 코드' 칸에 넣어 주세요. 이 코드는 한 번만 쓸 수 있어요.">안내 문자 복사</button>
+</section>
+{% endif %}
+
+<form method="post" action="/admin/teamcodes" class="tc-make">
+  <input type="hidden" name="act" value="new">
+  <label for="tc-label">받을 사람</label>
+  <input id="tc-label" name="label" maxlength="20" placeholder="예) 홍길동 팀장" required>
+  <button class="abtn" type="submit">코드 만들기</button>
+</form>
+
+<div class="tc-list">
+{% for c in codes %}
+  <article class="tc {{ 'off' if c.revoked else ('used' if c.used_by else 'wait') }}">
+    <div class="tc-who"><b>{{ c.label }}</b><code>{{ c.code }}</code></div>
+    <span class="tc-st">{% if c.revoked %}사용 중지{% elif c.used_by %}사용 중 · {{ c.used_at[5:10]|replace('-','.') }} 설치{% else %}아직 안 씀{% endif %}</span>
+    <form method="post" action="/admin/teamcodes" class="tc-act">
+      <input type="hidden" name="id" value="{{ c.id }}">
+      {% if not c.used_by %}<button class="abtn ghost sm" name="act" value="del" onclick="return confirm('{{ c.label }} 코드를 지울까요?')">지우기</button>
+      {% elif c.revoked %}<button class="abtn ghost sm" name="act" value="on">다시 허용</button>
+      {% else %}<button class="abtn ghost sm tc-stop" name="act" value="off" onclick="return confirm('{{ c.label }}의 앱을 사용 중지할까요?\n하루 안에 그 앱의 관리자 화면이 잠겨요. 고객 정보는 지워지지 않아요.')">사용 중지</button>{% endif %}
+    </form>
+  </article>
+{% else %}
+  <p class="muted tc-empty">아직 만든 코드가 없어요. 새 팀원에게 줄 코드를 만들어 보세요.</p>
+{% endfor %}
+</div>
+<p class="muted tc-note">이 기능 전부터 쓰던 팀원 앱은 코드 없이 그대로 써져요. 팀원 앱과 주고받는 건 코드 확인뿐이고, 고객 정보나 사용 현황은 오지 않아요.</p>
+<script>
+(function(){var b=document.getElementById('tc-copy');if(!b)return;
+  b.onclick=function(){var t=b.dataset.msg,done=function(){b.textContent='복사했어요 ✓';setTimeout(function(){b.textContent='안내 문자 복사';},1800);};
+    if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,done);}else{var x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done();}};})();
+</script>
+{% endblock %}

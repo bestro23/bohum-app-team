@@ -1,6 +1,9 @@
 {% extends "base_a.html" %}
 {% block title %}설정{% endblock %}
 {% block body %}
+{% if not team %}
+<a class="tc-link" href="/admin/teamcodes"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg></span><span class="tx"><b>팀원 설치 코드</b><small>새 팀원에게 줄 코드 만들기 · 사용 중지</small></span><span aria-hidden="true">›</span></a>
+{% endif %}
 {% if team %}
 <section class="panel upd-set" id="deployhook">
   <form method="post" action="/admin/settings/deployhook">

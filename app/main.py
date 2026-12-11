@@ -6,12 +6,12 @@ import urllib.parse
 import os, re, secrets, smtplib, time, datetime, io
 from collections import defaultdict
 from fastapi import FastAPI, Request, Form, UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import db, report, estimate as est, ai, mailer, claimpdf, excel_import, defaults, backup, banner, push, update, waitalert, season
+from . import db, report, estimate as est, ai, mailer, claimpdf, excel_import, defaults, backup, banner, push, update, waitalert, season, teamcode
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 _e = lambda k, d="": (os.environ.get(k, "").strip() if os.environ.get(k, "").strip() not in ("", "-") else d)
@@ -32,6 +32,25 @@ def _secret_key():
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(SessionMiddleware, secret_key=_secret_key(), max_age=60 * 60 * 24 * 14,
                    https_only=os.environ.get("HTTPS_ONLY", "0") == "1", same_site="lax")
+_OPEN = ("/static/", "/sw.js", "/healthz", "/favicon", "/team/", "/admin/activate", "/admin/logout")
+
+
+@app.middleware("http")
+async def _team_gate(req, call_next):
+    """팀원 앱: 설치 코드를 안 넣었으면 코드 화면으로, 사용 중지된 앱이면 관리자 화면 잠금"""
+    p = req.url.path
+    if not p.startswith(_OPEN):
+        try:
+            b = teamcode.blocked()
+        except Exception:
+            b = None
+        if b == "need":
+            return RedirectResponse("/admin/activate", 303)
+        if b == "off" and p.startswith("/admin"):
+            return RedirectResponse("/admin/activate", 303)
+    return await call_next(req)
+
+
 @app.middleware("http")
 async def _static_cache(req, call_next):
     r = await call_next(req)
@@ -1124,6 +1143,83 @@ async def admin_claim_update(req: Request, kid: int):
                "접수": "청구서류를 확인하고 있어요."}.get(st, "")
         push.send(f"c{before['customer_id']}", f"청구 진행 상황 · {st}", msg, "/claims", tag=f"claim{kid}")
     return {"ok": True, "new": db.count_claims_new()}
+
+
+# ---------- 팀원 설치 코드 ----------
+_TEAM_HITS = {}
+
+
+def _team_slow(req):
+    """같은 곳에서 너무 자주 물어보면 막기 (코드 맞히기 방지)"""
+    ip = (req.headers.get("x-forwarded-for") or (req.client.host if req.client else "")).split(",")[0].strip()
+    now_t = time.time()
+    hits = [t for t in _TEAM_HITS.get(ip, []) if now_t - t < 3600]
+    hits.append(now_t); _TEAM_HITS[ip] = hits
+    return len(hits) > 30
+
+
+@app.post("/team/redeem")
+@app.post("/team/check")
+async def team_answer(req: Request):
+    """팀원 앱이 묻는 곳 (팀장 앱에서만 답함)"""
+    if update.is_team():
+        return JSONResponse({"ok": False, "why": "none"}, status_code=404)
+    if _team_slow(req):
+        return JSONResponse({"ok": False, "why": "slow"}, status_code=429)
+    try:
+        j = await req.json()
+    except Exception:
+        j = {}
+    return JSONResponse(teamcode.answer(j.get("code"), j.get("install"), req.url.path.endswith("redeem")))
+
+
+@app.get("/admin/teamcodes", response_class=HTMLResponse)
+def admin_teamcodes(req: Request):
+    if not _admin(req):
+        return RedirectResponse("/admin", 303)
+    if update.is_team():
+        return RedirectResponse("/admin/settings", 303)
+    return T.TemplateResponse(req, "admin/teamcodes.html", {"nav": "settings", "codes": db.list_team_codes(),
+                                                            "new": req.query_params.get("new", "")})
+
+
+@app.post("/admin/teamcodes")
+async def admin_teamcodes_do(req: Request):
+    if not _admin(req) or update.is_team():
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    act, cid = f.get("act"), int(f.get("id") or 0)
+    if act == "new":
+        label = " ".join((f.get("label") or "").split())[:20]
+        if not label:
+            return RedirectResponse("/admin/teamcodes", 303)
+        code = teamcode.new_code(); db.add_team_code(label, code)
+        return RedirectResponse(f"/admin/teamcodes?new={code}", 303)
+    if act == "off":
+        db.set_team_code(cid, revoked=1)
+    elif act == "on":
+        db.set_team_code(cid, revoked=0)
+    elif act == "del":
+        db.delete_team_code(cid)
+    return RedirectResponse("/admin/teamcodes", 303)
+
+
+@app.get("/admin/activate", response_class=HTMLResponse)
+def admin_activate(req: Request):
+    """팀원 앱: 설치 코드 넣기 / 사용 중지 안내"""
+    b = teamcode.blocked() if teamcode.needed() else None
+    if not b:
+        return RedirectResponse("/admin", 303)
+    return T.TemplateResponse(req, "admin/activate.html", {"state": b, "err": req.query_params.get("err", "")})
+
+
+@app.post("/admin/activate")
+async def admin_activate_do(req: Request):
+    if not teamcode.needed() or teamcode.blocked() != "need":
+        return RedirectResponse("/admin", 303)
+    f = await req.form()
+    ok, why = teamcode.activate(f.get("code") or "")
+    return RedirectResponse("/admin" if ok else f"/admin/activate?err={why}", 303)
 
 
 @app.get("/admin/claimform", response_class=HTMLResponse)

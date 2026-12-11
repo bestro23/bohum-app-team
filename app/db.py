@@ -101,6 +101,11 @@ CREATE TABLE IF NOT EXISTS family_requests (
   rrn_enc TEXT DEFAULT '', rrn_mask TEXT DEFAULT '', consent_at TEXT DEFAULT '', created_at TEXT,
   status TEXT DEFAULT 'new', done_customer_id INTEGER
 );
+CREATE TABLE IF NOT EXISTS team_codes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  label TEXT DEFAULT '', code TEXT UNIQUE, created_at TEXT,
+  used_at TEXT DEFAULT '', used_by TEXT DEFAULT '', revoked INTEGER DEFAULT 0
+);
 """
 
 
@@ -671,6 +676,47 @@ def get_claim(kid):
 def add_sub(who, endpoint, p256dh, auth):
     with conn() as c:
         c.execute("INSERT OR REPLACE INTO push_subs(endpoint, who, p256dh, auth, at) VALUES(?,?,?,?,?)", (endpoint, who, p256dh, auth, now()))
+
+
+# ---- 팀원 설치 코드 (팀장 앱에서 만들고, 팀원 앱이 확인하러 옴) ----
+def add_team_code(label, code):
+    with conn() as c:
+        c.execute("INSERT INTO team_codes (label, code, created_at) VALUES (?,?,?)", (label, code, now()))
+
+
+def list_team_codes():
+    with conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM team_codes ORDER BY id DESC")]
+
+
+def get_team_code(code):
+    with conn() as c:
+        r = c.execute("SELECT * FROM team_codes WHERE code=?", (code,)).fetchone()
+        return dict(r) if r else None
+
+
+def use_team_code(code, install):
+    with conn() as c:
+        c.execute("UPDATE team_codes SET used_at=?, used_by=? WHERE code=? AND used_by=''", (now(), install, code))
+
+
+def set_team_code(cid, **kw):
+    """revoked=0/1 바꾸기"""
+    with conn() as c:
+        if "revoked" in kw:
+            c.execute("UPDATE team_codes SET revoked=? WHERE id=?", (1 if kw["revoked"] else 0, cid))
+
+
+def delete_team_code(cid):
+    """아직 안 쓴 코드만 지움"""
+    with conn() as c:
+        c.execute("DELETE FROM team_codes WHERE id=? AND used_by=''", (cid,))
+
+
+def has_any_data():
+    """이미 쓰던 앱인가 (고객이나 청구가 있으면)"""
+    with conn() as c:
+        return bool(c.execute("SELECT 1 FROM customers LIMIT 1").fetchone() or c.execute("SELECT 1 FROM claims LIMIT 1").fetchone())
 
 
 def push_whos():

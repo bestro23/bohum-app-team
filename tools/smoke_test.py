@@ -635,6 +635,45 @@ assert "sent=" in r.headers["location"] or "err=rrn" in r.headers["location"]
 _ml.send = _orig
 print("SIGN + CLAIM FORM OK")
 
+# ---- 팀원 설치 코드 (1인 1코드, 사용 중지) ----
+from app import teamcode as _tc
+assert _tc.norm("jk 7q4m 2kxp") == "JK-7Q4M-2KXP" and _tc.norm("abc") == ""
+assert "팀원 설치 코드" in a.get("/admin/settings").text
+r = a.post("/admin/teamcodes", data={"act": "new", "label": "홍길동 팀장"}, follow_redirects=False); _code = r.headers["location"].split("new=")[1]
+assert _code.startswith("JK-") and "홍길동 팀장" in a.get("/admin/teamcodes").text and "아직 안 씀" in a.get("/admin/teamcodes").text
+assert u.post("/admin/teamcodes", data={"act": "new", "label": "x"}, follow_redirects=False).headers["location"] == "/admin"   # 고객은 못 만듦
+A1, A2 = "a" * 24, "b" * 24
+tcl = TestClient(app)
+assert tcl.post("/team/check", json={"code": _code, "install": A1}).json() == {"ok": False, "why": "none"}      # 안 쓴 코드는 확인만으론 안 됨
+assert tcl.post("/team/redeem", json={"code": "JK-ZZZZ-ZZZZ", "install": A1}).json()["why"] == "none"
+assert tcl.post("/team/redeem", json={"code": _code.lower(), "install": A1}).json() == {"ok": True}
+assert tcl.post("/team/redeem", json={"code": _code, "install": A1}).json() == {"ok": True}                    # 같은 앱이 다시 넣으면 괜찮음
+assert tcl.post("/team/redeem", json={"code": _code, "install": A2}).json()["why"] == "used"                  # 다른 사람은 막힘
+assert tcl.post("/team/check", json={"code": _code, "install": A1}).json() == {"ok": True}
+_row = next(c for c in _db.list_team_codes() if c["code"] == _code); assert "사용 중" in a.get("/admin/teamcodes").text
+a.post("/admin/teamcodes", data={"act": "del", "id": _row["id"]}); assert _db.get_team_code(_code)                 # 쓴 코드는 못 지움
+a.post("/admin/teamcodes", data={"act": "off", "id": _row["id"]}); assert tcl.post("/team/check", json={"code": _code, "install": A1}).json()["why"] == "off"
+a.post("/admin/teamcodes", data={"act": "on", "id": _row["id"]}); assert tcl.post("/team/check", json={"code": _code, "install": A1}).json() == {"ok": True}
+r = a.post("/admin/teamcodes", data={"act": "new", "label": "안 쓸 사람"}, follow_redirects=False); _c2 = r.headers["location"].split("new=")[1]
+a.post("/admin/teamcodes", data={"act": "del", "id": _db.get_team_code(_c2)["id"]}); assert not _db.get_team_code(_c2)
+# 팀원 앱 입장: 새로 설치한 앱(데이터 없음)은 코드 화면으로, 예전부터 쓰던 앱은 그대로
+os.environ["UPDATE_REPO"] = "bestro23/bohum-app-team"
+assert tcl.post("/team/check", json={"code": _code, "install": A1}).status_code == 404                        # 팀원 앱은 답하지 않음
+_orig_has = _db.has_any_data; _db.has_any_data = lambda: False; _db.set_setting("team_ok", {})
+assert TestClient(app).get("/admin", follow_redirects=False).headers["location"] == "/admin/activate"
+assert "설치 코드를 넣어 주세요" in TestClient(app).get("/admin/activate").text
+_tc._ask = lambda path, code: {"ok": code == _code} if path == "/team/redeem" else {"ok": True}
+assert "err=none" in TestClient(app).post("/admin/activate", data={"code": "JK-ZZZZ-ZZZZ"}, follow_redirects=False).headers["location"]
+assert TestClient(app).post("/admin/activate", data={"code": _code}, follow_redirects=False).headers["location"] == "/admin"
+assert TestClient(app).get("/admin", follow_redirects=False).status_code == 200
+_s = _db.get_setting("team_ok"); _s["off"] = True; _db.set_setting("team_ok", _s)
+assert TestClient(app).get("/admin/claims", follow_redirects=False).headers["location"] == "/admin/activate" and "사용이 중지된 앱" in TestClient(app).get("/admin/activate").text
+assert TestClient(app).get("/", follow_redirects=False).status_code == 200                                    # 고객 화면은 그대로
+_db.has_any_data = _orig_has; _db.set_setting("team_ok", {})
+assert TestClient(app).get("/admin", follow_redirects=False).status_code == 200 and _db.get_setting("team_ok").get("legacy")   # 쓰던 앱
+os.environ.pop("UPDATE_REPO"); _db.set_setting("team_ok", {})
+print("TEAM CODE OK")
+
 # ---- 고객 미팅 장소 주소 ----
 cid1 = _db.list_customers()[0]["id"]
 r = a.post(f"/admin/customer/{cid1}/meet", data={"addr": "  마곡나루역 3번 출구   스타벅스  "}); assert r.json() == {"ok": True, "addr": "마곡나루역 3번 출구 스타벅스"}
