@@ -1,0 +1,86 @@
+{% extends "base_m.html" %}
+{% block title %}치과 예약 문의{% endblock %}
+{% block body %}
+<div class="bn-top">
+  <a href="/benefits#dental"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A6A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>고객 혜택</a>
+  <img src="/static/jk-logo.svg" alt="JK 로고">
+</div>
+<div class="bn-hero">
+  <span class="en" aria-hidden="true">Dental</span>
+  <h1>치과 예약 문의</h1>
+  <p>병원과 받고 싶은 치료를 알려 주시면<br>{{ advisor.name }} {{ advisor.title }}이 할인 예약까지 도와드려요</p>
+</div>
+
+<form class="dn-form" id="dnf" method="post" action="/ask" novalidate>
+  <input type="hidden" name="kind" value="dental">
+  <div id="dn-in">
+  <fieldset class="dn-sec">
+    <legend>어느 병원으로 갈까요?</legend>
+    <label class="dn-clinic"><input type="radio" name="clinic" value="마곡 바른약속치과">
+      <span class="dn-c"><b>마곡 바른약속치과</b><small>바른약속치과의원 마곡점</small></span><span class="dn-p"><b>20%</b><small>비급여 할인</small></span></label>
+    <label class="dn-clinic"><input type="radio" name="clinic" value="강남 원치과">
+      <span class="dn-c"><b>강남 원치과</b><small>임플란트 특별가</small></span><span class="dn-p"><b>50<i>만원</i></b><small>2개 이상 개당 30만원</small></span></label>
+    <label class="dn-clinic plain"><input type="radio" name="clinic" value="상담하면서 정하기"><span class="dn-c"><b>상담하면서 정할게요</b></span></label>
+  </fieldset>
+
+  <fieldset class="dn-sec">
+    <legend>받고 싶은 치료 <span>여러 개 골라도 돼요</span></legend>
+    <div class="dn-chips">{% for x in cares %}<label><input type="checkbox" name="care" value="{{ x }}"><span>{{ x }}</span></label>{% endfor %}</div>
+    <div class="dn-imp" id="imp" hidden>
+      <span>임플란트는 몇 개 생각하세요?</span>
+      <div class="dn-chips">{% for x in implants %}<label><input type="radio" name="implant" value="{{ x }}"><span>{{ x }}</span></label>{% endfor %}</div>
+    </div>
+  </fieldset>
+
+  <div class="dn-sec">
+    <label class="dn-lb" for="dnnote">불편한 곳이나 궁금한 점 <span>(선택)</span></label>
+    <textarea id="dnnote" name="note" rows="3" maxlength="300" placeholder="예) 왼쪽 아래 어금니가 시려요. 예전에 씌운 게 빠졌어요."></textarea>
+  </div>
+
+  <div class="dn-sec dn-two">
+    <div><label class="dn-lb" for="dndate">가고 싶은 날 <span>(선택)</span></label><input id="dndate" name="date" type="date"></div>
+    <div><label class="dn-lb" for="dnph">연락받을 번호</label><input id="dnph" name="phone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" value="{{ c.phone or '' }}" required></div>
+  </div>
+
+  <fieldset class="dn-sec">
+    <legend>연락받기 편한 시간</legend>
+    <div class="dn-chips">{% for a in whens %}<label><input type="radio" name="when" value="{{ a }}" {{ 'checked' if loop.first }}><span>{{ a }}</span></label>{% endfor %}</div>
+  </fieldset>
+
+  <p class="err" id="dnerr" role="alert" hidden></p>
+  <button class="btn" type="submit" id="dnsend">예약 문의 보내기</button>
+  {% if tel %}<a class="bn-btn2" href="tel:{{ tel }}">전화로 바로 묻기</a>{% endif %}
+  </div>
+
+  <div class="dn-done" id="dn-done" hidden role="status">
+    <span class="dn-ok" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+    <h2>예약 문의를 보냈어요</h2>
+    <p>{{ advisor.name }} {{ advisor.title }}이 확인하고<br>병원 예약까지 도와드릴게요.</p>
+    <a class="btn" href="/report">홈으로</a>
+  </div>
+</form>
+
+<script>
+(function(){
+  var f = document.getElementById('dnf'), er = document.getElementById('dnerr'), imp = document.getElementById('imp'), btn = document.getElementById('dnsend');
+  function sync(){ var on = !!f.querySelector('input[name=care][value="임플란트"]:checked'); imp.hidden = !on; }
+  f.addEventListener('change', sync); sync();
+  function fail(m){ er.textContent = m; er.hidden = false; er.scrollIntoView({behavior:'smooth', block:'center'}); }
+  f.addEventListener('submit', function(e){
+    e.preventDefault(); er.hidden = true;
+    if (!f.querySelector('input[name=clinic]:checked')) return fail('병원을 골라 주세요.');
+    if (!f.querySelector('input[name=care]:checked') && !f.note.value.trim()) return fail('받고 싶은 치료를 고르거나 불편한 곳을 적어 주세요.');
+    if (!/^01[0-9][- ]?[0-9]{3,4}[- ]?[0-9]{4}$/.test(f.phone.value.trim())) return fail('연락받을 휴대폰 번호를 확인해 주세요.');
+    btn.disabled = true; btn.textContent = '보내는 중…';
+    fetch('/ask', {method:'POST', body:new FormData(f), headers:{'Accept':'application/json'}, credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j.ok){ document.getElementById('dn-in').hidden = true; document.getElementById('dn-done').hidden = false; window.scrollTo({top:0, behavior:'smooth'}); }
+        else fail(j.err || '보내지 못했어요. 다시 눌러 주세요.');
+      })
+      .catch(function(){ fail('인터넷 연결을 확인하고 다시 눌러 주세요.'); })
+      .then(function(){ btn.disabled = false; btn.textContent = '예약 문의 보내기'; });
+  });
+})();
+</script>
+{% endblock %}

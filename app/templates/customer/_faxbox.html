@@ -1,0 +1,29 @@
+{% macro faxbox(k, needs, back) %}
+{% set todo = needs|selectattr('got', 'equalto', '')|list %}
+<section class="faxbox" id="fax">
+  {% if todo %}
+  <h2>한 가지만 더 해 주세요</h2>
+  <p>{{ todo|map(attribute='name')|join(', ') }} 청구는 고객님이 직접 전화해서 <b>보험금 청구용 팩스번호</b>를 받아야 해요. 받은 번호를 아래에 넣어 주시면 {{ advisor.name }} {{ advisor.title }}이 그 번호로 서류를 보내 드려요.</p>
+  {% else %}
+  <h2>팩스번호를 받았어요</h2>
+  <p>{{ advisor.name }} {{ advisor.title }}이 이 번호로 서류를 보내 드릴게요.</p>
+  {% endif %}
+  {% for n in needs %}
+  <div class="fx-one">
+    <div class="fx-h"><b>{{ n.name }}</b>{% if n.got %}<span class="fx-ok">받은 번호 {{ n.got }}</span>{% endif %}</div>
+    {% if not n.got %}
+    <a class="btn" href="tel:{{ n.tel|replace('-','') }}">☎ {{ n.name }}에 전화하기 ({{ n.tel }})</a>
+    <ol class="fx-steps">
+      <li>상담원에게 <b>"보험금 청구 서류를 팩스로 보내려고요, 팩스번호 알려 주세요"</b>라고 말해 주세요{% if n.how %} <span class="muted">({{ n.how }})</span>{% endif %}</li>
+      <li>알려 준 번호를 아래 칸에 넣고 보내기를 눌러 주세요</li>
+    </ol>
+    <form method="post" action="/claims/{{ k.id }}/fax" class="fx-form">
+      <input type="hidden" name="insurer" value="{{ n.name }}"><input type="hidden" name="back" value="{{ back }}">
+      <input name="fax" inputmode="tel" placeholder="받은 팩스번호" required aria-label="{{ n.name }}에서 받은 팩스번호" autocomplete="off">
+      <button class="btn" type="submit">보내기</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endmacro %}

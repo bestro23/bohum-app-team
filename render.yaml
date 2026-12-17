@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: bohum-app
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATA_DIR
+        value: /var/data
+      - key: HTTPS_ONLY
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: ADVISOR_NAME
+        sync: false
+      - key: ADVISOR_PHONE
+        sync: false
+      - key: ADVISOR_TEAM
+        sync: false
+      - key: ADVISOR_TITLE
+        value: 팀장
+      - key: ADVISOR_COMPANY
+        value: 중겸금융파트너스
+      - key: UPDATE_REPO
+        value: bestro23/bohum-app-team
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GMAIL_ADDRESS
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false

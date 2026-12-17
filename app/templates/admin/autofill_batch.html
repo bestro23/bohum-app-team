@@ -1,0 +1,62 @@
+{% extends "base_a.html" %}
+{% block title %}여러 명 한 번에 등록{% endblock %}
+{% block body %}
+<div class="bar"><div style="display:flex;flex-direction:column;gap:6px">
+  <a href="/admin/autofill" class="cfm-back">← 엑셀 다시 올리기</a>
+  <h1>{{ '등록했어요' if done else '여러 명 한 번에 등록' }}</h1>
+  {% if not done %}<p class="muted" style="margin:0;font-size:15px">파일마다 고객 이름을 읽었어요. 같은 이름의 고객이 있으면 그 고객에 넣고, 없으면 새 고객으로 만들어요. 새 고객 생년월일은 엑셀의 나이·상령일로 미리 채워 뒀어요.</p>{% endif %}
+</div></div>
+
+{% if done %}
+<div class="xb-done">
+  {% for d in done %}<a class="xb-ok" href="/admin/customer/{{ d.cid }}"><span class="ic" aria-hidden="true">✓</span><span class="tx"><b>{{ d.name }}</b><small>{{ '새 고객' if d.new else '기존 고객' }} · 보장 {{ d.n }}개 · {{ d.fname }}</small></span><span aria-hidden="true">›</span></a>{% endfor %}
+</div>
+<p class="muted" style="font-size:14px">{{ done|length }}명을 등록했어요. 이름을 누르면 고객 화면에서 확인할 수 있어요.</p>
+<div class="btns"><a class="abtn ghost" href="/admin/autofill">더 올리기</a><a class="abtn" href="/admin">고객 목록으로</a></div>
+{% else %}
+
+{% if errs._ %}<p class="cfm-msg err" role="alert">{{ errs._ }}</p>{% elif errs %}<p class="cfm-msg err" role="alert">빨간 표시가 있는 사람을 고쳐 주세요. 아직 아무것도 저장하지 않았어요.</p>{% endif %}
+<form method="post" action="/admin/autofill/batch/{{ tok }}" class="xb" id="xb">
+  {% for r in rows %}
+  <article class="xb-row {{ 'bad' if r.err else '' }} {{ 'err' if errs.get(r.i) else '' }}" data-i="{{ r.i }}">
+    <label class="xb-use"><input type="checkbox" name="use{{ r.i }}" value="1" {{ 'checked' if r.p and (r.use is not defined or r.use) else '' }} {{ 'disabled' if not r.p }} aria-label="{{ r.name or r.fname }} 등록하기"></label>
+    <div class="xb-main">
+      <div class="xb-file">{{ r.fname }}</div>
+      {% if r.err %}
+        <p class="xb-msg">{{ r.err }}</p>
+      {% else %}
+      <div class="xb-f">
+        <label>이름<input name="name{{ r.i }}" value="{{ r.name }}" maxlength="20" placeholder="엑셀에 이름이 없어요"></label>
+        <label>누구에게 넣을까요
+          <select name="target{{ r.i }}" class="xb-tg">
+            {% if r.same|length > 1 %}<option value="" {{ 'selected' if not r.target }}>같은 이름이 여럿 · 골라 주세요</option>{% endif %}
+            {% for c in r.same %}<option value="{{ c.id }}" {{ 'selected' if r.target == c.id|string }}>기존 고객 {{ c.name }} ({{ c.birth[:4] }}.{{ c.birth[4:6] }}.{{ c.birth[6:8] }})</option>{% endfor %}
+            <option value="new" {{ 'selected' if r.target == 'new' }}>새 고객으로 만들기</option>
+            <optgroup label="다른 고객에서 고르기">{% for c in custs %}{% if c not in r.same %}<option value="{{ c.id }}" {{ 'selected' if r.target == c.id|string }}>{{ c.name }} ({{ c.birth }})</option>{% endif %}{% endfor %}</optgroup>
+          </select></label>
+        <label class="xb-b">생년월일 8자리<input name="birth{{ r.i }}" value="{{ r.birth }}" inputmode="numeric" maxlength="8" placeholder="19850314">{% if r.bguess and r.birth == r.bguess_val %}<small class="xb-g {{ '' if r.bsure else 'warn' }}">{{ r.bguess }}</small>{% endif %}</label>
+      </div>
+      <p class="xb-sum">보장 <b>{{ r.n_items }}</b>개{% if r.n_extra %} · 기타 담보 {{ r.n_extra }}개{% endif %} · 가입 보험 <b>{{ r.n_pols }}</b>건{% if r.silson %} · 실손 {{ r.silson }}{% endif %}</p>
+      {% if errs.get(r.i) %}<p class="xb-msg">{{ errs[r.i] }}</p>{% endif %}
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+  {% if rows|length >= over %}<p class="muted">한 번에 {{ over }}개까지만 읽어요. 나머지는 다음에 올려 주세요.</p>{% endif %}
+  <div class="xb-ft">
+    <p class="muted">한 명씩 담보 연결까지 자세히 보려면, 고객을 골라 파일을 하나씩 올리세요.</p>
+    <button class="abtn" type="submit" id="xb-go">선택한 <span id="xb-n">0</span>명 등록하기</button>
+  </div>
+</form>
+<script>
+(function(){
+  var f=document.getElementById('xb'), n=document.getElementById('xb-n');
+  function sync(){var k=0;f.querySelectorAll('.xb-row').forEach(function(r){var cb=r.querySelector('.xb-use input'),tg=r.querySelector('.xb-tg'),b=r.querySelector('.xb-b');
+      if(cb&&cb.checked)k++; r.classList.toggle('off',!(cb&&cb.checked)); if(tg&&b) b.hidden=tg.value!=='new';});
+    n.textContent=k; document.getElementById('xb-go').disabled=!k;}
+  f.addEventListener('change',sync); sync();
+  f.addEventListener('submit',function(){var b=document.getElementById('xb-go');b.disabled=true;b.textContent='등록하는 중…';});
+})();
+</script>
+{% endif %}
+{% endblock %}

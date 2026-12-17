@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4EFE6">
+<meta name="robots" content="noindex">
+<title>{% block title %}내 보험{% endblock %} · {{ advisor.name }} {{ advisor.title }}</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css?v={{ v }}">
+<link rel="stylesheet" href="/static/app.css?v={{ v }}">
+<link rel="stylesheet" href="/static/lux-auto.css?v={{ v }}">
+<link rel="stylesheet" href="/static/lux.css?v={{ v }}">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/jk-icon.svg">
+<link rel="apple-touch-icon" href="/static/jk-apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="내 보험">
+</head>
+<body class="lux{% block bodycls %}{% endblock %}">
+<main class="m">
+{% block body %}{% endblock %}
+</main>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% extends "base_m.html" %}
+{% block title %}보장관리 인증서{% endblock %}
+{% block bodycls %} cf{% endblock %}
+{% block body %}
+<span class="cf-hi">고객님의 보험을 확인했어요</span>
+<div class="cf-paper" role="img" aria-label="{{ c.name }} 님 보장관리 인증서. {{ advisor.company }} {{ advisor.name }} {{ advisor.title }}이 관리합니다.">
+  <div class="cf-a">
+    <img src="/static/jk-logo.svg" alt="">
+    <span class="en">CERTIFICATE OF CARE</span>
+    <h1>보장관리 인증서</h1>
+    <hr>
+    <span class="who">{{ c.name }} <small>님</small></span>
+  </div>
+  <div class="cf-b">
+    <p>{{ advisor.company }} {{ advisor.name }} {{ advisor.title }}이<br>고객님의 보험을 책임지고 관리합니다.</p>
+    <dl>
+      <div><dt>관리 보험</dt><dd>{{ n_pol }}<small>건</small></dd></div>
+      <div><dt>충분한 보장</dt><dd>{{ n_ok }}<small>/{{ n_all }}</small></dd></div>
+      <div><dt>마지막 점검</dt><dd class="d">{{ checked or '준비 중' }}</dd></div>
+    </dl>
+    <div class="cf-sign">
+      <span>담당<b>{{ advisor.name }}</b></span>
+      <span class="cf-seal" aria-hidden="true"><b>관리 중</b><i>JK CARE</i></span>
+    </div>
+    <span class="cf-shine" aria-hidden="true"></span>
+  </div>
+</div>
+<a class="cf-skip" href="/report">바로 들어가기</a>
+<script>
+(function(){
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(function(){ location.replace('/report'); }, reduce ? 1500 : 3400);
+})();
+</script>
+{% endblock %}

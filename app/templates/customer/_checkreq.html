@@ -1,0 +1,47 @@
+{# 보장 화면 맨 아래: 직접 입력한 자료라는 안내 + 가입 내용 확인 요청 #}
+<section class="ckr" id="checkreq" aria-labelledby="ckr-h">
+  <div class="ckr-note">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>
+    <p>이 화면의 보장 내용은 보험사 전산에서 바로 불러온 게 아니라 담당자가 직접 정리해 입력한 자료예요. 실제 가입 내용과 다를 수 있고, 정확한 내용은 보험사 증권과 약관이 기준이에요.</p>
+  </div>
+  <div id="ckr-in">
+    <h2 id="ckr-h">내 가입 내용과 다른가요?</h2>
+    <p class="ckr-sub">새로 가입한 보험이 빠졌거나 금액이 다르면 알려 주세요. {{ advisor.name }} {{ advisor.title }}이 확인해서 고쳐 드려요.</p>
+    <button type="button" class="btn ghost ckr-open" id="ckr-open" aria-expanded="false" aria-controls="ckr-f">가입 내용 확인 요청하기</button>
+    <form id="ckr-f" class="ckr-f" method="post" action="/ask" hidden novalidate>
+      <input type="hidden" name="kind" value="check">
+      <fieldset><legend>어떤 점이 다른가요 <span>여러 개 골라도 돼요</span></legend>
+        {% for v in check_reasons %}<label class="ckr-c"><input type="checkbox" name="reason" value="{{ v }}"><span>{{ v }}</span></label>{% endfor %}
+      </fieldset>
+      <div><label class="ckr-lb" for="ckr-note">자세히 적어 주세요 <span>선택</span></label>
+        <textarea id="ckr-note" name="note" rows="3" maxlength="300" placeholder="예) 올해 3월에 OO생명 암보험을 새로 가입했어요"></textarea></div>
+      <div><label class="ckr-lb" for="ckr-ph">연락받을 번호</label>
+        <input id="ckr-ph" name="phone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" value="{{ c.phone or '' }}"></div>
+      <p class="ckr-err" id="ckr-err" role="alert" hidden></p>
+      <button class="btn" type="submit" id="ckr-send">확인 요청 보내기</button>
+    </form>
+  </div>
+  <div class="ckr-done" id="ckr-done" hidden role="status">
+    <b>확인 요청을 보냈어요</b>
+    <p>{{ advisor.name }} {{ advisor.title }}이 가입 내용을 확인하고 연락드릴게요.</p>
+  </div>
+</section>
+<script>
+(function(){
+  var f=document.getElementById('ckr-f'),op=document.getElementById('ckr-open'),er=document.getElementById('ckr-err'),btn=document.getElementById('ckr-send');
+  op.addEventListener('click',function(){f.hidden=false;op.hidden=true;op.setAttribute('aria-expanded','true');f.querySelector('input[type=checkbox]').focus();});
+  function fail(m){er.textContent=m;er.hidden=false;}
+  f.addEventListener('change',function(){er.hidden=true;});
+  f.addEventListener('submit',function(e){
+    e.preventDefault();er.hidden=true;
+    if(!f.querySelector('input[name=reason]:checked')&&!f.note.value.trim())return fail('다른 점을 고르거나 적어 주세요.');
+    if(!/^01[0-9][- ]?[0-9]{3,4}[- ]?[0-9]{4}$/.test(f.phone.value.trim()))return fail('연락받을 휴대폰 번호를 확인해 주세요.');
+    btn.disabled=true;btn.textContent='보내는 중…';
+    fetch('/ask',{method:'POST',body:new FormData(f),headers:{'Accept':'application/json'},credentials:'same-origin'})
+      .then(function(r){return r.json();})
+      .then(function(j){if(j.ok){document.getElementById('ckr-in').hidden=true;document.getElementById('ckr-done').hidden=false;}else fail(j.err||'보내지 못했어요. 다시 눌러 주세요.');})
+      .catch(function(){fail('인터넷 연결을 확인하고 다시 눌러 주세요.');})
+      .then(function(){btn.disabled=false;btn.textContent='확인 요청 보내기';});
+  });
+})();
+</script>
